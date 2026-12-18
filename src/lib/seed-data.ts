@@ -20,9 +20,9 @@ export const REGIONS = [
 
 export const SEED_ACTIVITIES: Seed[] = [
   // Zones de drift
-  ["drift", "Bandai Azuma Skyline", "Bandai Azuma Skyline", "Shimanoyama"],
+  ["drift", "Bandai Azuma Skyline", "Route panoramique de Bandai Azuma", "Shimanoyama"],
   ["drift", "Inner City Run", "Course du centre-ville", "Tokyo City"],
-  ["drift", "Kawazu Nanadaru Loop Bridge", "Pont en boucle de Kawazu Nanadaru", "Nangan"],
+  ["drift", "Kawazu Nanadaru Loop Bridge", "Pont circulaire de Kawazu Nanadaru", "Nangan"],
   ["drift", "Red Road", "Route rouge", "Shimanoyama"],
   ["drift", "Minamino Horseshoe", "Fer à cheval de Minamino", "Minamino"],
   ["drift", "Nukabira Turn", "Virage de Nukabira", "Sotoyama"],
@@ -53,11 +53,11 @@ export const SEED_ACTIVITIES: Seed[] = [
   ["danger_sign", "Circuit Leap", "Saut du circuit", "Hokubu"],
   ["danger_sign", "Airfield Take-Off", "Décollage de l'aérodrome", "Ito"],
   ["danger_sign", "Seaside Heights", "Hauteurs du bord de mer", "Ito"],
-  ["danger_sign", "Tanbo Launch", "Envol de Tanbo", "Ito"],
+  ["danger_sign", "Tanbo Launch", "Tremplin de Tanbo", "Ito"],
   ["danger_sign", "Shirakawa-go", "Shirakawa-go", "Minamino"],
   ["danger_sign", "Azure Drive", "Route azur", "Ito"],
   ["danger_sign", "Farmland Falls", "Chute des terres agricoles", "Takashiro"],
-  ["danger_sign", "Irokawa Launch", "Envol d'Irokawa", "Nangan"],
+  ["danger_sign", "Irokawa Launch", "Tremplin d'Irokawa", "Nangan"],
   ["danger_sign", "Nangan Heights", "Hauteurs de Nangan", "Nangan"],
   ["danger_sign", "Tokyo City Lookout", "Belvédère de Tokyo", "Shimanoyama"],
   ["danger_sign", "Tokyo City Dockside", "Quai de Tokyo", "Tokyo City"],

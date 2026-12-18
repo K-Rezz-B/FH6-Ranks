@@ -20,12 +20,12 @@ export const ACTIVITY_TYPES: Record<ActivityType, TypeConfig> = {
     inputHint: "178180",
   },
   danger_sign: {
-    label: "Panneau de danger",
-    plural: "Panneaux de danger",
+    label: "Panneau danger",
+    plural: "Panneaux danger",
     unit: "m",
     higherIsBetter: true,
-    decimals: 1,
-    inputHint: "312,4",
+    decimals: 2,
+    inputHint: "507,70",
   },
   speed_trap: {
     label: "Radar",
