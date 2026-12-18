@@ -70,7 +70,7 @@ export function RunHistory({
                     </IconButton>
                   )}
                   {it.proofUrl && (
-                    <IconButton label="Voir la capture" onClick={() => setProof(it.proofUrl)}>
+                    <IconButton label="Voir la capture" onClick={() => setProof(`/api/capture/${it.proofUrl}`)}>
                       <ImageIcon size={16} strokeWidth={1.5} />
                     </IconButton>
                   )}

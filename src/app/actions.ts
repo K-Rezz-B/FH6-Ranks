@@ -60,7 +60,7 @@ export async function addRecord(_: FormState, fd: FormData): Promise<FormState> 
   if (youtubeUrl && !parseYoutube(youtubeUrl)) return { error: "Ce lien YouTube n'est pas reconnu" };
 
   const proofUrl = str(fd, "proofUrl");
-  if (proofUrl && !/^https:\/\/[\w.-]+\.blob\.vercel-storage\.com\//.test(proofUrl))
+  if (proofUrl && !/^captures\/[\w.-]+$/.test(proofUrl))
     return { error: "Capture invalide, renvoie-la" };
 
   await db().insert(schema.records).values({

@@ -18,10 +18,11 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Image vide ou trop lourde" }, { status: 413 });
 
   const ext = type.split("/")[1];
+  // Le store Blob est privé : on garde le chemin, et /api/capture/... sert l'image
   const blob = await put(`captures/${me.id}-${Date.now()}.${ext}`, body, {
-    access: "public",
+    access: "private",
     contentType: type,
     addRandomSuffix: true,
   });
-  return NextResponse.json({ url: blob.url });
+  return NextResponse.json({ url: blob.pathname });
 }
