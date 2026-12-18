@@ -43,9 +43,9 @@ export default async function ZonePage({ params }: { params: Promise<{ slug: str
 
   return (
     <div className="enter pt-6">
-      <Link href="/" className="inline-flex h-8 items-center gap-2 text-ink-2 transition-colors hover:text-ink">
+      <Link href="/zones" className="inline-flex h-8 items-center gap-2 text-ink-2 transition-colors hover:text-ink">
         <ArrowLeft size={16} strokeWidth={1.5} />
-        Carte
+        Zones
       </Link>
 
       <div className="mt-4 flex flex-wrap items-end justify-between gap-4">

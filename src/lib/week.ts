@@ -12,16 +12,28 @@ function addDays(iso: string, days: number) {
   return d.toISOString().slice(0, 10);
 }
 
-export function currentWeek(now = new Date()) {
+/** Semaine en cours ; offset -1 pour la semaine précédente */
+export function currentWeek(now = new Date(), offset = 0) {
   const today = todayParis(now);
   const dow = (new Date(`${today}T12:00:00Z`).getUTCDay() + 6) % 7; // lundi = 0
-  const start = addDays(today, -dow);
+  const start = addDays(today, -dow + offset * 7);
   const end = addDays(start, 6);
   // Numéro de semaine depuis une référence fixe, pour un tirage stable
   const index = Math.round(
     (Date.parse(`${start}T12:00:00Z`) - Date.parse("2026-01-05T12:00:00Z")) / (7 * 86400000),
   );
   return { start, end, index };
+}
+
+/** Instant (ms) du dimanche 23:59:59 heure de Paris pour la date donnée */
+export function parisEndOfDay(iso: string) {
+  const noon = new Date(`${iso}T12:00:00Z`);
+  const tz = new Intl.DateTimeFormat("en-US", { timeZone: TZ, timeZoneName: "shortOffset" })
+    .formatToParts(noon)
+    .find((p) => p.type === "timeZoneName")?.value;
+  const m = /GMT([+-]\d+)(?::(\d+))?/.exec(tz ?? "");
+  const offsetMin = m ? Number(m[1]) * 60 + Math.sign(Number(m[1])) * Number(m[2] ?? 0) : 0;
+  return Date.parse(`${iso}T23:59:59Z`) - offsetMin * 60000;
 }
 
 /**

@@ -1,7 +1,9 @@
-import { Board } from "@/components/board";
+import Link from "next/link";
+import { ArrowRight } from "lucide-react";
 import { RecentFeed } from "@/components/recent-feed";
-import { WeeklyZone } from "@/components/weekly-zone";
+import { WeeklyChallenge } from "@/components/weekly-challenge";
 import { currentPlayer } from "@/lib/auth";
+import { CHALLENGE_START, computeChallenge } from "@/lib/challenge";
 import { buildFeed, buildViews, loadAll } from "@/lib/data";
 
 export const dynamic = "force-dynamic";
@@ -9,26 +11,51 @@ export const dynamic = "force-dynamic";
 export default async function Home() {
   const [{ activities, players, records }, me] = await Promise.all([loadAll(), currentPlayer()]);
   const views = buildViews(activities, players, records);
-  const feed = buildFeed(activities, players, records).slice(0, 8);
+  const challenge = computeChallenge(views, records, players);
+  const prev = computeChallenge(views, records, players, -1);
+  const lastWeek = prev && prev.week.start >= CHALLENGE_START ? prev : null;
+  const feed = buildFeed(activities, players, records).slice(0, 6);
+
+  // Palmarès : vainqueur de chaque semaine terminée depuis le lancement du défi
+  const wins = new Map(players.map((p) => [p.id, 0]));
+  for (let off = -1; off > -104; off--) {
+    const c = computeChallenge(views, records, players, off);
+    if (!c || c.week.start < CHALLENGE_START) break;
+    const w = c.ranking[0];
+    if (w?.best) wins.set(w.player.id, (wins.get(w.player.id) ?? 0) + 1);
+  }
 
   return (
-    <div className="enter pt-8">
-      <div className="mb-6 flex flex-wrap items-baseline justify-between gap-2">
-        <h1 className="text-[28px] leading-[1.15] font-medium">Records au Japon</h1>
-        <p className="text-ink-2">
-          {players.length} pilotes · <span className="num">{records.length}</span> records posés
-        </p>
+    <div className="enter flex flex-col gap-12 pt-8">
+      {challenge ? (
+        <WeeklyChallenge
+          challenge={challenge}
+          lastWeek={lastWeek}
+          wins={players.map((p) => ({ player: p, count: wins.get(p.id) ?? 0 }))}
+          loggedIn={Boolean(me)}
+        />
+      ) : (
+        <p className="text-ink-2">Aucune zone de drift en base</p>
+      )}
+
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <RecentFeed items={feed} />
+        <section>
+          <h2 className="mb-2 text-ink-2">Toutes les zones</h2>
+          <Link
+            href="/zones"
+            className="group flex items-center justify-between rounded-2xl bg-card px-5 py-4 hairline transition-colors hover:bg-raised"
+          >
+            <span>
+              <span className="block text-ink">La carte et le tableau complet</span>
+              <span className="text-[13px] text-ink-3">
+                Les {activities.length} PR Stunts, qui mène sur chacun
+              </span>
+            </span>
+            <ArrowRight size={16} strokeWidth={1.5} className="text-ink-2 transition-transform group-hover:translate-x-0.5" />
+          </Link>
+        </section>
       </div>
-      <Board
-        views={views}
-        meId={me?.id ?? null}
-        aside={
-          <>
-            <WeeklyZone views={views} records={records} players={players} />
-            <RecentFeed items={feed} />
-          </>
-        }
-      />
     </div>
   );
 }

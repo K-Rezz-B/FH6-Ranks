@@ -13,7 +13,8 @@ export async function Header() {
           FH6 Ranks
         </Link>
         <nav className="hidden items-center gap-1 sm:flex">
-          <NavLink href="/">Carte</NavLink>
+          <NavLink href="/">Défi</NavLink>
+          <NavLink href="/zones">Zones</NavLink>
           <NavLink href="/joueurs">Joueurs</NavLink>
           {me && <NavLink href="/carte/placer">Placer les zones</NavLink>}
         </nav>
@@ -43,7 +44,8 @@ export async function Header() {
         </div>
       </div>
       <nav className="flex h-11 items-center gap-1 overflow-x-auto border-t border-line px-4 sm:hidden">
-        <NavLink href="/">Carte</NavLink>
+        <NavLink href="/">Défi</NavLink>
+        <NavLink href="/zones">Zones</NavLink>
         <NavLink href="/joueurs">Joueurs</NavLink>
         {me && <NavLink href="/carte/placer">Placer</NavLink>}
       </nav>
