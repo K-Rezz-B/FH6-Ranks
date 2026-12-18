@@ -8,3 +8,4 @@ out
 codes-initiaux.txt
 next-env.d.ts
 *.tsbuildinfo
+imports/
