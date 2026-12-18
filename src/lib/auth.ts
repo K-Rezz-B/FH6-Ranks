@@ -42,7 +42,13 @@ export async function currentPlayer() {
     const id = Number(payload.sub);
     if (!Number.isInteger(id)) return null;
     const [player] = await db()
-      .select({ id: schema.players.id, name: schema.players.name, color: schema.players.color })
+      .select({
+        id: schema.players.id,
+        name: schema.players.name,
+        color: schema.players.color,
+        discordId: schema.players.discordId,
+        discordAvatar: schema.players.discordAvatar,
+      })
       .from(schema.players)
       .where(eq(schema.players.id, id));
     return player ?? null;

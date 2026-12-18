@@ -23,7 +23,23 @@ export const players = pgTable("players", {
   id: serial("id").primaryKey(),
   name: text("name").notNull().unique(),
   color: text("color").notNull(),
-  codeHash: text("code_hash").notNull(),
+  // Ancien code de connexion : ne sert plus une fois le compte Discord lié
+  codeHash: text("code_hash"),
+  discordId: text("discord_id").unique(),
+  discordAvatar: text("discord_avatar"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Lien d'invitation à usage unique pour qu'un nouveau pilote rejoigne avec Discord */
+export const invites = pgTable("invites", {
+  id: serial("id").primaryKey(),
+  tokenHash: text("token_hash").notNull().unique(),
+  createdBy: integer("created_by")
+    .notNull()
+    .references(() => players.id, { onDelete: "cascade" }),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  usedBy: integer("used_by").references(() => players.id, { onDelete: "set null" }),
+  usedAt: timestamp("used_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

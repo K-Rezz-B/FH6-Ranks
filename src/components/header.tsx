@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { currentPlayer } from "@/lib/auth";
+import { avatarUrl } from "@/lib/discord";
 import { NavLink } from "./nav-link";
 
 export async function Header() {
@@ -25,7 +26,12 @@ export async function Header() {
                 href="/profil"
                 className="flex items-center gap-2 text-ink-2 transition-colors hover:text-ink"
               >
-                <span className="size-2.5 rounded-full" style={{ background: me.color }} />
+                {avatarUrl(me.discordId, me.discordAvatar) ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={avatarUrl(me.discordId, me.discordAvatar)!} alt="" className="size-6 rounded-full" style={{ boxShadow: `0 0 0 2px ${me.color}` }} />
+                ) : (
+                  <span className="size-2.5 rounded-full" style={{ background: me.color }} />
+                )}
                 {me.name}
               </Link>
               <Link

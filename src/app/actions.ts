@@ -1,13 +1,15 @@
 "use server";
 
 import bcrypt from "bcryptjs";
-import { and, eq } from "drizzle-orm";
+import { and, eq, ilike, ne } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { db, schema } from "@/db";
 import { parseValue } from "@/lib/activities";
 import { createSession, destroySession, requirePlayer } from "@/lib/auth";
 import { isHexColor } from "@/lib/colors";
+import { INVITE_DAYS, newInviteToken } from "@/lib/invites";
 import { todayParis } from "@/lib/week";
 import { parseYoutube } from "@/lib/youtube";
 
@@ -23,7 +25,8 @@ export async function login(_: FormState, fd: FormData): Promise<FormState> {
   if (!playerId || !code) return { error: "Choisis ton pseudo et tape ton code" };
 
   const [player] = await db().select().from(schema.players).where(eq(schema.players.id, playerId));
-  const ok = player ? await bcrypt.compare(code, player.codeHash) : false;
+  // Un pilote qui a lié Discord ne peut plus se connecter avec son ancien code
+  const ok = player?.codeHash && !player.discordId ? await bcrypt.compare(code, player.codeHash) : false;
   if (!ok) {
     await new Promise((r) => setTimeout(r, 800));
     return { error: "Code incorrect" };
@@ -119,36 +122,31 @@ export async function placeActivity(activityId: number, x: number | null, y: num
 
 export async function updateProfile(_: FormState, fd: FormData): Promise<FormState> {
   const me = await requirePlayer();
-  const color = str(fd, "color");
-  const code = str(fd, "code");
-  if (!isHexColor(color)) return { error: "Couleur invalide" };
-  if (code && code.length < 6) return { error: "Le code doit faire au moins 6 caractères" };
-
-  await db()
-    .update(schema.players)
-    .set({ color, ...(code ? { codeHash: await bcrypt.hash(code, 10) } : {}) })
-    .where(eq(schema.players.id, me.id));
-  revalidatePath("/", "layout");
-  return { ok: code ? "Couleur et code enregistrés" : "Couleur enregistrée" };
-}
-
-export async function createPlayer(_: FormState, fd: FormData): Promise<FormState> {
-  await requirePlayer();
   const name = str(fd, "name");
   const color = str(fd, "color");
-  const code = str(fd, "code");
   if (name.length < 2 || name.length > 32) return { error: "Pseudo entre 2 et 32 caractères" };
   if (!isHexColor(color)) return { error: "Couleur invalide" };
-  if (code.length < 6) return { error: "Le code doit faire au moins 6 caractères" };
 
   const [taken] = await db()
     .select({ id: schema.players.id })
     .from(schema.players)
-    .where(eq(schema.players.name, name));
-  if (taken) return { error: "Ce pseudo existe déjà" };
+    .where(and(ilike(schema.players.name, name), ne(schema.players.id, me.id)));
+  if (taken) return { error: "Ce pseudo est déjà pris" };
 
-  await db().insert(schema.players).values({ name, color, codeHash: await bcrypt.hash(code, 10) });
+  await db().update(schema.players).set({ name, color }).where(eq(schema.players.id, me.id));
   revalidatePath("/", "layout");
-  return { ok: `${name} peut maintenant se connecter` };
+  return { ok: "Profil enregistré" };
 }
 
+/** Crée un lien d'invitation à usage unique, valable quelques jours */
+export async function createInvite(): Promise<{ url?: string; error?: string }> {
+  const me = await requirePlayer();
+  const { token, hash } = newInviteToken();
+  await db()
+    .insert(schema.invites)
+    .values({ tokenHash: hash, createdBy: me.id, expiresAt: new Date(Date.now() + INVITE_DAYS * 86400000) });
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host");
+  const proto = h.get("x-forwarded-proto") ?? "https";
+  return { url: `${proto}://${host}/invitation/${token}` };
+}

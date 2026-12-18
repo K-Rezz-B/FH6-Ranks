@@ -1,4 +1,4 @@
-import { NewPlayerForm } from "@/components/profile-form";
+import { InviteLink } from "@/components/profile-form";
 import { ACTIVITY_TYPES, TYPE_ORDER } from "@/lib/activities";
 import { currentPlayer } from "@/lib/auth";
 import { buildViews, loadAll } from "@/lib/data";
@@ -65,9 +65,9 @@ export default async function PlayersPage() {
 
       {me && (
         <section className="mt-12 max-w-[480px] border-t border-line pt-8">
-          <h2 className="mb-1 text-[18px] font-medium">Ajouter un pilote</h2>
-          <p className="mb-6 text-ink-2">Un pote vous rejoint ? Crée-lui son accès.</p>
-          <NewPlayerForm taken={players.map((p) => ({ color: p.color, by: p.name }))} />
+          <h2 className="mb-1 text-[18px] font-medium">Inviter un pilote</h2>
+          <p className="mb-6 text-ink-2">Un pote vous rejoint ? Envoie-lui un lien : il se connecte avec Discord et son compte est créé.</p>
+          <InviteLink />
         </section>
       )}
     </div>
