@@ -4,7 +4,7 @@ out
 .vercel
 .env*
 !.env.example
-.vercel-token
+.vercel-token*
 codes-initiaux.txt
 next-env.d.ts
 *.tsbuildinfo

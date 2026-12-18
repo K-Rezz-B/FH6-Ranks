@@ -1,18 +1,15 @@
-// Remplit la base : les 111 PR Stunts et les deux premiers pilotes.
-// Relançable sans risque : ce qui existe déjà n'est pas touché.
+// Remplit la base : les PR Stunts et les premiers pilotes.
+// Relançable sans risque : ce qui existe déjà n'est pas touché. Lancé à chaque déploiement Vercel.
+//
+// Les pilotes de départ viennent de la variable SEED_PLAYERS :
+// [{"name":"Rezz4275","color":"#f2c14e","codeHash":"$2b$10$..."}]
 import { config } from "dotenv";
 config({ path: ".env.local" });
 
-import { randomBytes } from "node:crypto";
-import { writeFileSync } from "node:fs";
-import bcrypt from "bcryptjs";
 import { db, schema } from "../src/db";
 import { SEED_ACTIVITIES, slugify } from "../src/lib/seed-data";
 
-const FIRST_PLAYERS = [
-  { name: "Rezz4275", color: "#f2c14e" },
-  { name: "Monsieur Toorop", color: "#4fb3e8" },
-];
+type SeedPlayer = { name: string; color: string; codeHash: string };
 
 async function main() {
   const rows = SEED_ACTIVITIES.map(([type, en, fr, region]) => ({
@@ -22,8 +19,7 @@ async function main() {
     nameFr: fr,
     region,
   }));
-  const slugs = new Set(rows.map((r) => r.slug));
-  if (slugs.size !== rows.length) throw new Error("Deux activités ont le même slug");
+  if (new Set(rows.map((r) => r.slug)).size !== rows.length) throw new Error("Deux activités ont le même slug");
 
   const inserted = await db()
     .insert(schema.activities)
@@ -32,23 +28,15 @@ async function main() {
     .returning({ id: schema.activities.id });
   console.log(`Activités ajoutées : ${inserted.length} (sur ${rows.length})`);
 
+  const seedPlayers: SeedPlayer[] = process.env.SEED_PLAYERS ? JSON.parse(process.env.SEED_PLAYERS) : [];
   const existing = await db().select({ name: schema.players.name }).from(schema.players);
-  const lines: string[] = [];
-  for (const p of FIRST_PLAYERS) {
+  let created = 0;
+  for (const p of seedPlayers) {
     if (existing.some((e) => e.name === p.name)) continue;
-    const code = randomBytes(6).toString("base64url").slice(0, 8);
-    await db().insert(schema.players).values({ ...p, codeHash: await bcrypt.hash(code, 10) });
-    lines.push(`${p.name} : ${code}`);
+    await db().insert(schema.players).values(p);
+    created++;
   }
-  if (lines.length) {
-    writeFileSync(
-      "codes-initiaux.txt",
-      `Codes de connexion de départ (à changer dans Profil)\n\n${lines.join("\n")}\n`,
-    );
-    console.log(`Pilotes créés : ${lines.length}. Codes écrits dans codes-initiaux.txt`);
-  } else {
-    console.log("Pilotes déjà présents");
-  }
+  console.log(`Pilotes ajoutés : ${created}`);
 }
 
 main().then(

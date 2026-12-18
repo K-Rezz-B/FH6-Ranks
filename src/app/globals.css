@@ -119,6 +119,26 @@
 .leaflet-tooltip.zone-tip::before {
   display: none;
 }
+/* La carte du jeu reste en retrait pour que les épingles se lisent */
+.map-image {
+  filter: saturate(0.5) brightness(0.6) contrast(1.05);
+}
+.zone-ghost {
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.zone-ghost > span {
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  border: 2px dashed var(--color-sodium);
+  background: rgb(15 15 16 / 0.6);
+  transition: transform 140ms var(--ease-out);
+}
+.zone-ghost:hover > span {
+  transform: scale(1.4);
+}
 .zone-pin {
   display: grid;
   place-items: center;

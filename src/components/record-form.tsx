@@ -1,7 +1,6 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState } from "react";
-import { upload } from "@vercel/blob/client";
 import { ImagePlus, X } from "lucide-react";
 import type { ActivityType } from "@/db/schema";
 import { addRecord } from "@/app/actions";
@@ -180,12 +179,14 @@ function ProofField({ onUploading }: { onUploading: (v: boolean) => void }) {
     setPreview(URL.createObjectURL(file));
     try {
       const webp = await toWebp(file);
-      const blob = await upload(`captures/${Date.now()}.webp`, webp, {
-        access: "public",
-        handleUploadUrl: "/api/upload",
-        contentType: "image/webp",
+      const res = await fetch("/api/upload", {
+        method: "POST",
+        headers: { "content-type": "image/webp" },
+        body: webp,
       });
-      setUrl(blob.url);
+      const json = (await res.json()) as { url?: string; error?: string };
+      if (!res.ok || !json.url) throw new Error(json.error ?? "envoi");
+      setUrl(json.url);
       setStatus("idle");
     } catch {
       setStatus("error");
@@ -275,7 +276,7 @@ function ProofField({ onUploading }: { onUploading: (v: boolean) => void }) {
 
 async function toWebp(file: File): Promise<Blob> {
   const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, 2400 / bitmap.width);
+  const scale = Math.min(1, 2000 / bitmap.width);
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(bitmap.width * scale);
   canvas.height = Math.round(bitmap.height * scale);

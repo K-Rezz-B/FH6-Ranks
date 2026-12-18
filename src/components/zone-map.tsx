@@ -27,6 +27,8 @@ type Props = {
   focus?: { x: number; y: number; zoom?: number } | null;
   className?: string;
   interactive?: boolean;
+  /** Emplacements libres repérés sur la carte, affichés en creux (mode placement) */
+  ghosts?: { x: number; y: number }[];
 };
 
 export function ZoneMap({
@@ -38,6 +40,7 @@ export function ZoneMap({
   focus,
   className,
   interactive = true,
+  ghosts,
 }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<Leaflet.Map | null>(null);
@@ -77,7 +80,7 @@ export function ZoneMap({
         zoomControl: interactive,
         keyboard: interactive,
       });
-      leaflet.imageOverlay(MAP_SRC, bounds).addTo(m);
+      leaflet.imageOverlay(MAP_SRC, bounds, { className: "map-image" }).addTo(m);
       m.fitBounds(bounds);
       m.setMinZoom(m.getZoom() - 0.5);
       m.setMaxZoom(m.getZoom() + 4);
@@ -106,6 +109,14 @@ export function ZoneMap({
     const s = size.current;
     if (!ready || !leaflet || !group || !s) return;
     group.clearLayers();
+    for (const g of ghosts ?? []) {
+      const ghost = leaflet.marker([(1 - g.y) * s.h, g.x * s.w], {
+        icon: leaflet.divIcon({ className: "zone-ghost", iconSize: [24, 24], html: "<span></span>" }),
+        keyboard: false,
+      });
+      ghost.on("click", () => handlers.current.onPlace?.(g.x, g.y));
+      ghost.addTo(group);
+    }
     const sorted = [...pins].sort((a, b) => Number(a.id === activeId) - Number(b.id === activeId));
     for (const pin of sorted) {
       const active = pin.id === activeId;
@@ -132,7 +143,7 @@ export function ZoneMap({
       });
       marker.addTo(group);
     }
-  }, [ready, pins, activeId]);
+  }, [ready, pins, activeId, ghosts]);
 
   // Recentrage
   useEffect(() => {

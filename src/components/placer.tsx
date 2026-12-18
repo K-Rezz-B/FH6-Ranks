@@ -5,7 +5,10 @@ import { Check } from "lucide-react";
 import type { Activity, ActivityType } from "@/db/schema";
 import { placeActivity } from "@/app/actions";
 import { ACTIVITY_TYPES, TYPE_ORDER } from "@/lib/activities";
+import spots from "@/lib/map-spots.json";
 import { ZoneMap, type Pin } from "./zone-map";
+
+const SPOTS = spots as { type: ActivityType; x: number; y: number }[];
 
 export function Placer({ activities, initialSlug }: { activities: Activity[]; initialSlug: string | null }) {
   const initial = activities.find((a) => a.slug === initialSlug) ?? null;
@@ -45,6 +48,28 @@ export function Placer({ activities, initialSlug }: { activities: Activity[]; in
         })),
     [items, type, selected],
   );
+
+  // Icônes du jeu repérées sur la carte et pas encore attribuées
+  const ghosts = useMemo(() => {
+    const taken = items.filter((a) => a.x !== null && a.y !== null);
+    return SPOTS.filter(
+      (s) => s.type === type && !taken.some((a) => Math.hypot(a.x! - s.x, a.y! - s.y) < 0.004),
+    );
+  }, [items, type]);
+
+  // Un clic près d'une icône repérée s'aimante dessus
+  const snap = (x: number, y: number) => {
+    let best: { x: number; y: number } | null = null;
+    let d = 0.015;
+    for (const g of ghosts) {
+      const dd = Math.hypot(g.x - x, g.y - y);
+      if (dd < d) {
+        d = dd;
+        best = g;
+      }
+    }
+    return best ?? { x, y };
+  };
 
   const nextUnplaced = (after: number) => {
     const list = ofType.filter((a) => a.x === null && a.id !== after);
@@ -102,7 +127,9 @@ export function Placer({ activities, initialSlug }: { activities: Activity[]; in
             {current ? (
               <>
                 <span className="text-ink">{current.nameFr}</span> · {current.region} ·{" "}
-                {current.x === null ? "clique sur la carte pour la poser" : "glisse l'épingle pour ajuster"}
+                {current.x === null
+                  ? "clique sur son icône en pointillés"
+                  : "clique ailleurs ou glisse l'épingle pour la déplacer"}
               </>
             ) : (
               "Choisis une activité à gauche"
@@ -119,11 +146,14 @@ export function Placer({ activities, initialSlug }: { activities: Activity[]; in
             pins={pins}
             activeId={selected}
             className="h-[min(72vh,720px)] w-full"
+            ghosts={ghosts}
             onPlace={
-              current && current.x === null
+              current
                 ? (x, y) => {
-                    save(current.id, x, y);
-                    setSelected(nextUnplaced(current.id) ?? current.id);
+                    const p = snap(x, y);
+                    const wasUnplaced = current.x === null;
+                    save(current.id, p.x, p.y);
+                    if (wasUnplaced) setSelected(nextUnplaced(current.id) ?? current.id);
                   }
                 : undefined
             }

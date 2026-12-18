@@ -14,7 +14,7 @@ export default async function PlacePage({ searchParams }: { searchParams: Promis
     <div className="enter pt-8">
       <h1 className="text-[28px] leading-[1.15] font-medium">Placer les zones</h1>
       <p className="mt-2 text-ink-2">
-        Choisis une activité dans la liste, puis clique à son emplacement sur la carte. Une épingle déjà posée se déplace en la faisant glisser.
+        Les cercles en pointillés sont les icônes du jeu repérées sur la carte. Choisis une activité dans la liste, puis clique sur le cercle qui lui correspond.
       </p>
       <Placer activities={activities} initialSlug={zone ?? null} />
     </div>
