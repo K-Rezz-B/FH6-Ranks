@@ -4,9 +4,10 @@ import { useState, useTransition } from "react";
 import { Image as ImageIcon, Link2, Play, Trash2, X } from "lucide-react";
 import type { ActivityType } from "@/db/schema";
 import { deleteRecord, updateRecordVideo } from "@/app/actions";
-import { advantage, formatGap, formatWithUnit } from "@/lib/activities";
+import { advantage, formatGap } from "@/lib/activities";
 import { formatDate } from "@/lib/week";
 import { parseYoutube, youtubeEmbed, youtubeThumb } from "@/lib/youtube";
+import { Value } from "./value";
 
 export type HistoryItem = {
   id: number;
@@ -16,6 +17,7 @@ export type HistoryItem = {
   proofUrl: string | null;
   player: { id: number; name: string; color: string };
   tookFrom: string | null;
+  leadGap: number | null;
   previous: number | null;
 };
 
@@ -41,22 +43,30 @@ export function RunHistory({
           const mine = it.player.id === meId;
           return (
             <li key={it.id} className="border-t border-line first:border-t-0">
-              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-5 py-3 sm:grid-cols-[112px_minmax(0,180px)_minmax(0,1fr)_auto]">
-                <span className="num text-[13px] text-ink-3 max-sm:order-2">{formatDate(it.date)}</span>
+              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-1 px-5 py-3 sm:grid-cols-[96px_minmax(0,200px)_128px_minmax(0,1fr)_auto]">
+                <span className="text-[13px] text-ink-3 tabular-nums max-sm:order-2">{formatDate(it.date)}</span>
                 <span className="flex items-center gap-2 truncate max-sm:order-1">
                   <span className="h-3.5 w-[3px] shrink-0 rounded-full" style={{ background: it.player.color }} />
                   {it.player.name}
                 </span>
-                <span className="flex items-baseline gap-3 max-sm:order-3">
-                  <span className="num">{formatWithUnit(type, it.value)}</span>
+                <Value type={type} value={it.value} className="text-right max-sm:order-3 max-sm:text-left" />
+                <span className="text-[13px] max-sm:order-5 max-sm:col-span-2">
                   {it.tookFrom ? (
-                    <span className="text-[13px] text-sodium">repris à {it.tookFrom}</span>
+                    <>
+                      <span className="text-sodium">prend la tête</span>
+                      {it.leadGap !== null && (
+                        <span className="text-ink-2 tabular-nums">
+                          {" "}
+                          · {formatGap(type, it.leadGap)} sur {it.tookFrom}
+                        </span>
+                      )}
+                    </>
                   ) : it.previous !== null ? (
-                    <span className="num text-[12px] text-ink-3">
-                      {formatGap(type, advantage(type, it.value, it.previous))}
+                    <span className="text-ink-3 tabular-nums">
+                      {formatGap(type, advantage(type, it.value, it.previous))} sur son record
                     </span>
                   ) : (
-                    <span className="text-[13px] text-ink-3">premier run</span>
+                    <span className="text-ink-3">premier run</span>
                   )}
                 </span>
                 <span className="flex items-center justify-end gap-1 max-sm:order-4">

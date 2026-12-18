@@ -2,7 +2,7 @@ import "server-only";
 import { asc } from "drizzle-orm";
 import { db, schema } from "@/db";
 import type { Activity, Player, RecordRow } from "@/db/schema";
-import { beats } from "./activities";
+import { advantage, beats } from "./activities";
 
 export type PublicPlayer = Pick<Player, "id" | "name" | "color">;
 
@@ -23,6 +23,8 @@ export type FeedItem = {
   player: PublicPlayer;
   /** Joueur à qui le record a été repris, s'il y en a un */
   tookFrom: PublicPlayer | null;
+  /** Avance prise sur le record qu'il bat, quand il reprend la tête */
+  leadGap: number | null;
   /** Amélioration par rapport au précédent record du même joueur */
   previous: RecordRow | null;
 };
@@ -105,13 +107,17 @@ export function buildFeed(
     const previous = lastOwn.get(key) ?? null;
 
     let tookFrom: PublicPlayer | null = null;
+    let leadGap: number | null = null;
     if (!lead || beats(activity.type, r.value, lead.value)) {
-      if (lead && lead.playerId !== player.id) tookFrom = playersById.get(lead.playerId) ?? null;
+      if (lead && lead.playerId !== player.id) {
+        tookFrom = playersById.get(lead.playerId) ?? null;
+        leadGap = advantage(activity.type, r.value, lead.value);
+      }
       leader.set(activity.id, r);
     }
     if (!previous || beats(activity.type, r.value, previous.value)) lastOwn.set(key, r);
 
-    items.push({ record: r, activity, player, tookFrom, previous });
+    items.push({ record: r, activity, player, tookFrom, leadGap, previous });
   }
   return items.reverse();
 }
