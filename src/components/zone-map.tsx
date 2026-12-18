@@ -68,6 +68,9 @@ export function ZoneMap({
       const bounds = leaflet.latLngBounds([0, 0], [h, w]);
       const m = leaflet.map(el.current, {
         crs: leaflet.CRS.Simple,
+        // L'image fait ~4000 px : il faut pouvoir dézoomer sous 1:1
+        minZoom: -6,
+        maxZoom: 3,
         attributionControl: false,
         zoomSnap: 0.25,
         zoomDelta: 0.5,
@@ -83,7 +86,7 @@ export function ZoneMap({
       leaflet.imageOverlay(MAP_SRC, bounds, { className: "map-image" }).addTo(m);
       m.fitBounds(bounds);
       m.setMinZoom(m.getZoom() - 0.5);
-      m.setMaxZoom(m.getZoom() + 4);
+      m.setMaxZoom(Math.max(1, m.getZoom() + 4));
       m.on("click", (e: Leaflet.LeafletMouseEvent) => {
         const fn = handlers.current.onPlace;
         if (!fn || !size.current) return;
