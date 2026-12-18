@@ -65,7 +65,7 @@ export function EvolutionChart({
 
   if (!model) {
     return (
-      <div className="grid h-[200px] place-items-center rounded-2xl bg-card text-ink-3 hairline">
+      <div className="grid h-[200px] place-items-center text-ink-3">
         La courbe apparaîtra au premier record
       </div>
     );
