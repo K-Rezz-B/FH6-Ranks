@@ -13,11 +13,18 @@ export type TakenRecord = {
   value: number;
   /** Son avance actuelle sur mon meilleur score */
   gap: number | null;
+  /** Mon meilleur score sur la zone */
+  mine: number | null;
+  /** Écart relatif au record, entre 0 et 1 */
+  pct: number | null;
+  /** Vidéo de son run, s'il l'a liée */
+  youtubeUrl: string | null;
   addedAt: string;
 };
 
 export type Digest = {
   since: string;
+  me: PublicPlayer;
   taken: TakenRecord[];
   challenge: {
     zone: { slug: string; name: string };
@@ -53,6 +60,9 @@ export function computeDigest({ activities, players, records }: Data, meId: numb
       player: lead.player,
       value: lead.best.value,
       gap: mine ? advantage(f.activity.type, lead.best.value, mine.best.value) : f.leadGap,
+      mine: mine?.best.value ?? null,
+      pct: mine ? Math.abs(lead.best.value - mine.best.value) / Math.abs(lead.best.value || 1) : null,
+      youtubeUrl: lead.best.youtubeUrl,
       addedAt: f.record.createdAt.toISOString(),
     });
   }
@@ -74,7 +84,8 @@ export function computeDigest({ activities, players, records }: Data, meId: numb
   }
 
   taken.sort((a, b) => b.addedAt.localeCompare(a.addedAt));
-  return { since: since.toISOString(), taken, challenge };
+  const me = players.find((p) => p.id === meId)!;
+  return { since: since.toISOString(), me: { id: me.id, name: me.name, color: me.color }, taken, challenge };
 }
 
 /** La fenêtre s'ouvre au premier passage de la journée, ou dès qu'un record du pilote a été battu */
