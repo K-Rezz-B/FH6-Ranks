@@ -20,8 +20,17 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return { title: a?.nameFr ?? "Zone" };
 }
 
-export default async function ZonePage({ params }: { params: Promise<{ slug: string }> }) {
+export default async function ZonePage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ ajoutes?: string; ignores?: string }>;
+}) {
   const { slug } = await params;
+  const { ajoutes, ignores } = await searchParams;
+  const added = Number(ajoutes ?? NaN);
+  const skipped = Number(ignores ?? 0);
   const [{ activities, players, records }, me] = await Promise.all([loadAll(), currentPlayer()]);
   const activity = activities.find((a) => a.slug === slug);
   if (!activity) notFound();
@@ -47,6 +56,13 @@ export default async function ZonePage({ params }: { params: Promise<{ slug: str
         <ArrowLeft size={16} strokeWidth={1.5} />
         Zones
       </Link>
+
+      {Number.isFinite(added) && (
+        <p className="mt-4 rounded-xl bg-card px-4 py-3 hairline">
+          {added === 0 ? "Aucun nouveau score : tout était déjà enregistré" : `${added} score${added > 1 ? "s" : ""} ajouté${added > 1 ? "s" : ""}`}
+          {added > 0 && skipped > 0 && <span className="text-ink-3"> · {skipped} déjà en base</span>}
+        </p>
+      )}
 
       <div className="mt-4 flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">

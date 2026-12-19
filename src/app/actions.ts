@@ -43,17 +43,24 @@ export async function logout() {
 
 /* ---------- Records ---------- */
 
-export async function addRecord(_: FormState, fd: FormData): Promise<FormState> {
+/**
+ * Enregistre un ou plusieurs scores d'une même activité (par exemple tous ceux lus sur une capture).
+ * Champ « rows » : JSON [{ playerId, value }], value étant le texte tapé ou lu.
+ * Un score déjà présent (même activité, même pilote, même valeur) est ignoré.
+ */
+export async function addRecords(_: FormState, fd: FormData): Promise<FormState> {
   const me = await requirePlayer();
   const activityId = Number(fd.get("activityId"));
-  const [activity] = await db()
-    .select()
-    .from(schema.activities)
-    .where(eq(schema.activities.id, activityId));
+  const [activity] = await db().select().from(schema.activities).where(eq(schema.activities.id, activityId));
   if (!activity) return { error: "Choisis une activité" };
 
-  const value = parseValue(activity.type, str(fd, "value"));
-  if (value === null) return { error: "Ce score n'est pas lisible" };
+  let rows: { playerId: number; value: string }[];
+  try {
+    rows = JSON.parse(str(fd, "rows") || "[]");
+  } catch {
+    return { error: "Scores illisibles, réessaie" };
+  }
+  if (!Array.isArray(rows) || rows.length === 0) return { error: "Ajoute au moins un score" };
 
   const achievedOn = str(fd, "achievedOn") || todayParis();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(achievedOn) || achievedOn > todayParis())
@@ -63,20 +70,42 @@ export async function addRecord(_: FormState, fd: FormData): Promise<FormState> 
   if (youtubeUrl && !parseYoutube(youtubeUrl)) return { error: "Ce lien YouTube n'est pas reconnu" };
 
   const proofUrl = str(fd, "proofUrl");
-  if (proofUrl && !/^captures\/[\w.-]+$/.test(proofUrl))
-    return { error: "Capture invalide, renvoie-la" };
+  if (proofUrl && !/^captures\/[\w.-]+$/.test(proofUrl)) return { error: "Capture invalide, renvoie-la" };
 
-  await db().insert(schema.records).values({
-    activityId,
-    playerId: me.id,
-    value,
-    achievedOn,
-    youtubeUrl: youtubeUrl || null,
-    proofUrl: proofUrl || null,
-  });
+  const players = await db().select({ id: schema.players.id, name: schema.players.name }).from(schema.players);
+  const parsed: { playerId: number; value: number }[] = [];
+  for (const r of rows) {
+    const player = players.find((p) => p.id === Number(r.playerId));
+    if (!player) return { error: "Pilote inconnu" };
+    const value = parseValue(activity.type, String(r.value ?? ""));
+    if (value === null) return { error: `Le score de ${player.name} n'est pas lisible` };
+    parsed.push({ playerId: player.id, value });
+  }
+
+  const existing = await db()
+    .select({ playerId: schema.records.playerId, value: schema.records.value })
+    .from(schema.records)
+    .where(eq(schema.records.activityId, activity.id));
+  const fresh = parsed.filter((p) => !existing.some((e) => e.playerId === p.playerId && e.value === p.value));
+
+  if (fresh.length) {
+    await db()
+      .insert(schema.records)
+      .values(
+        fresh.map((p) => ({
+          activityId: activity.id,
+          playerId: p.playerId,
+          value: p.value,
+          achievedOn,
+          // La vidéo appartient à celui qui poste ; la capture prouve tous les scores qu'elle montre
+          youtubeUrl: p.playerId === me.id && youtubeUrl ? youtubeUrl : null,
+          proofUrl: proofUrl || null,
+        })),
+      );
+  }
 
   revalidatePath("/", "layout");
-  redirect(`/zones/${activity.slug}`);
+  redirect(`/zones/${activity.slug}?ajoutes=${fresh.length}&ignores=${parsed.length - fresh.length}`);
 }
 
 export async function updateRecordVideo(recordId: number, youtubeUrl: string): Promise<FormState> {

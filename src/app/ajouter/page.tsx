@@ -13,21 +13,33 @@ export default async function AddPage({ searchParams }: { searchParams: Promise<
   if (!me) redirect(`/connexion?next=${encodeURIComponent(`/ajouter${zone ? `?zone=${zone}` : ""}`)}`);
 
   const { activities, players, records } = await loadAll();
-  const choices: Choice[] = buildViews(activities, players, records).map((v) => ({
+  const views = buildViews(activities, players, records);
+  const choices: Choice[] = views.map((v) => ({
     id: v.id,
     slug: v.slug,
     type: v.type,
     name: v.nameFr,
     region: v.region,
     leader: v.standings[0] ? { name: v.standings[0].player.name, value: v.standings[0].best.value } : null,
-    mine: v.standings.find((s) => s.player.id === me.id)?.best.value ?? null,
   }));
+  const bests: Record<number, Record<number, number>> = {};
+  for (const v of views) bests[v.id] = Object.fromEntries(v.standings.map((s) => [s.player.id, s.best.value]));
 
   return (
     <div className="enter mx-auto max-w-[640px] pt-10">
       <h1 className="text-[28px] leading-[1.15] font-medium">Nouveau record</h1>
-      <p className="mt-2 text-ink-2">Ton score, la date et, si tu les as, la vidéo et la capture du classement</p>
-      <RecordForm choices={choices} initialSlug={zone ?? null} today={todayParis()} />
+      <p className="mt-2 text-ink-2">
+        Dépose la capture du classement : la zone et les scores de chacun sont lus automatiquement, tu n'as plus qu'à
+        vérifier.
+      </p>
+      <RecordForm
+        choices={choices}
+        players={players}
+        bests={bests}
+        meId={me.id}
+        initialSlug={zone ?? null}
+        today={todayParis()}
+      />
     </div>
   );
 }

@@ -1,10 +1,10 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState } from "react";
-import { ImagePlus, X } from "lucide-react";
+import { ImagePlus, Loader2, Plus, X } from "lucide-react";
 import type { ActivityType } from "@/db/schema";
-import { addRecord } from "@/app/actions";
-import { ACTIVITY_TYPES, TYPE_ORDER, advantage, formatGap, formatWithUnit, parseValue } from "@/lib/activities";
+import { addRecords } from "@/app/actions";
+import { ACTIVITY_TYPES, TYPE_ORDER, advantage, formatGap, formatValue, formatWithUnit, parseValue } from "@/lib/activities";
 import { parseYoutube } from "@/lib/youtube";
 
 export type Choice = {
@@ -14,33 +14,100 @@ export type Choice = {
   name: string;
   region: string;
   leader: { name: string; value: number } | null;
-  mine: number | null;
 };
+
+export type FormPlayer = { id: number; name: string; color: string };
+
+type Row = { playerId: number; raw: string };
 
 const field = "h-11 w-full rounded-lg bg-card px-3 outline-none hairline transition-colors focus:border-line-strong";
 
 export function RecordForm({
   choices,
+  players,
+  bests,
+  meId,
   initialSlug,
   today,
 }: {
   choices: Choice[];
+  players: FormPlayer[];
+  /** Meilleur score de chaque pilote, par activité */
+  bests: Record<number, Record<number, number>>;
+  meId: number;
   initialSlug: string | null;
   today: string;
 }) {
-  const [state, action, pending] = useActionState(addRecord, undefined);
-  const [activityId, setActivityId] = useState<number | "">(
-    choices.find((c) => c.slug === initialSlug)?.id ?? "",
-  );
-  const [raw, setRaw] = useState("");
+  const [state, action, pending] = useActionState(addRecords, undefined);
+  const [activityId, setActivityId] = useState<number | "">(choices.find((c) => c.slug === initialSlug)?.id ?? "");
+  const [rows, setRows] = useState<Row[]>([{ playerId: meId, raw: "" }]);
+  const [date, setDate] = useState(today);
   const [youtube, setYoutube] = useState("");
+  const [proofUrl, setProofUrl] = useState("");
   const [uploading, setUploading] = useState(false);
+  const [reading, setReading] = useState<string | null>(null);
+  const [readNote, setReadNote] = useState<string | null>(null);
+
   const choice = choices.find((c) => c.id === activityId) ?? null;
-  const cfg = choice ? ACTIVITY_TYPES[choice.type] : null;
-  const value = choice ? parseValue(choice.type, raw) : null;
+  const type = choice?.type ?? null;
+  const cfg = type ? ACTIVITY_TYPES[type] : null;
+  const byId = new Map(players.map((p) => [p.id, p]));
+
+  const rowInfo = rows.map((r) => {
+    const value = type ? parseValue(type, r.raw) : null;
+    const best = choice ? bests[choice.id]?.[r.playerId] : undefined;
+    const duplicate = value !== null && best === value;
+    return { ...r, value, best, duplicate };
+  });
+  const toSave = rowInfo.filter((r) => r.value !== null && !r.duplicate);
+
+  const onCapture = async (file: File) => {
+    setReadNote(null);
+    setReading("Lecture de la capture");
+    // Fichier déposé : sa date de modification est celle de la capture
+    if (file.lastModified && file.name) {
+      const d = new Date(file.lastModified);
+      const iso = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+      if (iso <= today) setDate(iso);
+    }
+    try {
+      const { readCapture } = await import("@/lib/capture-reader");
+      const res = await readCapture(
+        file,
+        choices.map((c) => ({ id: c.id, type: c.type, name: c.name })),
+        players.map((p) => ({ id: p.id, name: p.name })),
+        setReading,
+      );
+      const found = choices.find((c) => c.id === res.activityId);
+      if (found) setActivityId(found.id);
+      const t = found?.type ?? (activityId ? choice?.type : res.type) ?? null;
+      if (res.rows.length) {
+        setRows(res.rows.map((r) => ({ playerId: r.playerId, raw: t ? formatValue(t, r.value) : String(r.value) })));
+      }
+      const notes: string[] = [];
+      notes.push(found ? `Zone reconnue : ${found.name}` : "Zone non reconnue, choisis-la dans la liste");
+      notes.push(res.rows.length ? `${res.rows.length} score${res.rows.length > 1 ? "s" : ""} lu${res.rows.length > 1 ? "s" : ""}` : "Aucun score lu, tape-le à la main");
+      setReadNote(notes.join(" · "));
+    } catch {
+      setReadNote("La lecture a échoué, remplis le formulaire à la main");
+    } finally {
+      setReading(null);
+    }
+  };
 
   return (
-    <form action={action} className="mt-8 flex flex-col gap-6">
+    <form action={action} className="mt-8 flex flex-col gap-8">
+      <input type="hidden" name="rows" value={JSON.stringify(toSave.map((r) => ({ playerId: r.playerId, value: r.raw })))} />
+
+      <ProofField
+        onFile={onCapture}
+        onUploaded={setProofUrl}
+        onUploading={setUploading}
+        reading={reading}
+        note={readNote}
+      />
+      <input type="hidden" name="proofUrl" value={proofUrl} />
+
       <div>
         <label htmlFor="activityId" className="mb-2 block text-ink-2">
           Activité
@@ -72,125 +139,206 @@ export function RecordForm({
             {choice.leader
               ? `Record actuel : ${formatWithUnit(choice.type, choice.leader.value)} par ${choice.leader.name}`
               : "Personne n'a encore de record ici"}
-            {choice.mine !== null && ` · ton meilleur : ${formatWithUnit(choice.type, choice.mine)}`}
           </p>
         )}
       </div>
 
-      <div className="grid gap-6 sm:grid-cols-[minmax(0,1fr)_200px]">
-        <div>
-          <label htmlFor="value" className="mb-2 block text-ink-2">
-            {choice?.type === "trailblazer" ? "Temps" : "Score"}
-          </label>
-          <div className="relative">
-            <input
-              id="value"
-              name="value"
-              required
-              inputMode={choice?.type === "trailblazer" ? "text" : "decimal"}
-              autoComplete="off"
-              value={raw}
-              onChange={(e) => setRaw(e.target.value)}
-              placeholder={cfg?.inputHint ?? "178180"}
-              className={`${field} num pr-14 text-[18px]`}
-            />
-            {cfg?.unit && (
-              <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-ink-3">{cfg.unit}</span>
-            )}
-          </div>
-          <Delta choice={choice} value={value} raw={raw} />
-        </div>
+      <fieldset>
+        <legend className="mb-2 text-ink-2">{type === "trailblazer" ? "Temps" : "Scores"}</legend>
+        <ul className="flex flex-col gap-2">
+          {rowInfo.map((r, i) => {
+            const p = byId.get(r.playerId);
+            return (
+              <li key={r.playerId} className="rounded-xl bg-card px-4 py-3 hairline">
+                <div className="flex items-center gap-3">
+                  <span className="h-5 w-[3px] shrink-0 rounded-full" style={{ background: p?.color }} />
+                  <span className="min-w-0 flex-1 truncate">{p?.name}</span>
+                  <div className="relative w-44 shrink-0">
+                    <input
+                      aria-label={`Score de ${p?.name}`}
+                      inputMode={type === "trailblazer" ? "text" : "decimal"}
+                      autoComplete="off"
+                      value={r.raw}
+                      onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, raw: e.target.value } : x)))}
+                      placeholder={cfg?.inputHint ?? "178180"}
+                      className={`${field} num h-10 pr-12 text-right text-[16px]`}
+                    />
+                    {cfg?.unit && (
+                      <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-[13px] text-ink-3">
+                        {cfg.unit}
+                      </span>
+                    )}
+                  </div>
+                  {rows.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => setRows(rows.filter((_, j) => j !== i))}
+                      aria-label={`Retirer ${p?.name}`}
+                      className="grid size-8 shrink-0 place-items-center rounded-lg text-ink-3 hover:bg-raised hover:text-ink"
+                    >
+                      <X size={16} strokeWidth={1.5} />
+                    </button>
+                  )}
+                </div>
+                <RowHint type={type} raw={r.raw} value={r.value} best={r.best} duplicate={r.duplicate} />
+              </li>
+            );
+          })}
+        </ul>
+        <AddPlayer
+          players={players.filter((p) => !rows.some((r) => r.playerId === p.id))}
+          onAdd={(id) => setRows([...rows, { playerId: id, raw: "" }])}
+        />
+      </fieldset>
+
+      <div className="grid gap-6 sm:grid-cols-[200px_minmax(0,1fr)]">
         <div>
           <label htmlFor="achievedOn" className="mb-2 block text-ink-2">
             Date
           </label>
-          <input id="achievedOn" name="achievedOn" type="date" max={today} defaultValue={today} className={`${field} num`} />
+          <input
+            id="achievedOn"
+            name="achievedOn"
+            type="date"
+            max={today}
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+            className={`${field} num`}
+          />
+        </div>
+        <div>
+          <label htmlFor="youtubeUrl" className="mb-2 block text-ink-2">
+            Ta vidéo YouTube <span className="text-ink-3">facultatif</span>
+          </label>
+          <input
+            id="youtubeUrl"
+            name="youtubeUrl"
+            type="url"
+            value={youtube}
+            onChange={(e) => setYoutube(e.target.value)}
+            placeholder="https://youtu.be/…"
+            className={field}
+          />
+          <p className="mt-2 text-[13px] text-ink-3">
+            {youtube && !parseYoutube(youtube)
+              ? "Ce lien n'est pas reconnu comme une vidéo YouTube"
+              : "Rattachée à ton score. Ajoute ?t=95 pour démarrer pile au début du run"}
+          </p>
         </div>
       </div>
-
-      <div>
-        <label htmlFor="youtubeUrl" className="mb-2 block text-ink-2">
-          Vidéo YouTube <span className="text-ink-3">facultatif</span>
-        </label>
-        <input
-          id="youtubeUrl"
-          name="youtubeUrl"
-          type="url"
-          value={youtube}
-          onChange={(e) => setYoutube(e.target.value)}
-          placeholder="https://youtu.be/…"
-          className={field}
-        />
-        <p className="mt-2 text-[13px] text-ink-3">
-          {youtube && !parseYoutube(youtube)
-            ? "Ce lien n'est pas reconnu comme une vidéo YouTube"
-            : "Ajoute ?t=95 au lien pour démarrer pile au début du run"}
-        </p>
-      </div>
-
-      <ProofField onUploading={setUploading} />
 
       {state?.error && <p className="text-bad">{state.error}</p>}
 
       <div className="flex items-center gap-4 border-t border-line pt-6">
         <button
-          disabled={pending || uploading}
+          disabled={pending || uploading || reading !== null || toSave.length === 0 || !choice}
           className="press h-11 rounded-lg bg-ink px-5 font-medium text-ground hover:bg-white disabled:opacity-60"
         >
-          {pending ? "Enregistrement…" : uploading ? "Envoi de la capture…" : "Enregistrer le record"}
+          {pending
+            ? "Enregistrement…"
+            : uploading
+              ? "Envoi de la capture…"
+              : toSave.length > 1
+                ? `Enregistrer ${toSave.length} scores`
+                : "Enregistrer le score"}
         </button>
+        {rowInfo.some((r) => r.duplicate) && (
+          <span className="text-[13px] text-ink-3">Les scores déjà en base sont ignorés</span>
+        )}
       </div>
     </form>
   );
 }
 
-function Delta({ choice, value, raw }: { choice: Choice | null; value: number | null; raw: string }) {
-  if (!choice || !raw) return null;
+function RowHint({
+  type,
+  raw,
+  value,
+  best,
+  duplicate,
+}: {
+  type: ActivityType | null;
+  raw: string;
+  value: number | null;
+  best: number | undefined;
+  duplicate: boolean;
+}) {
+  if (!raw || !type) return null;
   if (value === null)
-    return <p className="mt-2 text-[13px] text-bad">Format attendu : {ACTIVITY_TYPES[choice.type].inputHint}</p>;
-  const parts: string[] = [];
-  if (choice.leader) {
-    const gap = advantage(choice.type, value, choice.leader.value);
-    parts.push(
-      gap > 0
-        ? `${formatGap(choice.type, gap)} devant ${choice.leader.name}`
-        : `${formatGap(choice.type, gap)} sur le record`,
-    );
-  }
-  if (choice.mine !== null)
-    parts.push(`${formatGap(choice.type, advantage(choice.type, value, choice.mine))} sur ton meilleur`);
+    return <p className="mt-1 pl-[15px] text-[13px] text-bad">Format attendu : {ACTIVITY_TYPES[type].inputHint}</p>;
+  if (duplicate) return <p className="mt-1 pl-[15px] text-[13px] text-ink-3">Déjà enregistré, sera ignoré</p>;
+  if (best === undefined) return <p className="mt-1 pl-[15px] text-[13px] text-ink-3">Premier score sur cette zone</p>;
   return (
-    <p className="num mt-2 text-[13px] text-ink-2">{parts.join(" · ") || formatWithUnit(choice.type, value)}</p>
+    <p className="mt-1 pl-[15px] text-[13px] text-ink-2 tabular-nums">
+      {formatGap(type, advantage(type, value, best))} sur son record
+    </p>
   );
 }
 
-/** Capture du classement : clic, glisser-déposer ou Ctrl+V */
-function ProofField({ onUploading }: { onUploading: (v: boolean) => void }) {
-  const [url, setUrl] = useState("");
+function AddPlayer({ players, onAdd }: { players: FormPlayer[]; onAdd: (id: number) => void }) {
+  if (players.length === 0) return null;
+  return (
+    <label className="relative mt-2 inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg px-2 text-[13px] text-ink-2 hover:text-ink">
+      <Plus size={16} strokeWidth={1.5} />
+      Ajouter un pilote
+      <select
+        value=""
+        onChange={(e) => e.target.value && onAdd(Number(e.target.value))}
+        className="absolute opacity-0"
+        aria-label="Ajouter un pilote"
+      >
+        <option value="" />
+        {players.map((p) => (
+          <option key={p.id} value={p.id}>
+            {p.name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+/** Capture du classement : clic, glisser-déposer ou Ctrl+V. Lancée à la lecture et envoyée comme preuve. */
+function ProofField({
+  onFile,
+  onUploaded,
+  onUploading,
+  reading,
+  note,
+}: {
+  onFile: (f: File) => void;
+  onUploaded: (url: string) => void;
+  onUploading: (v: boolean) => void;
+  reading: string | null;
+  note: string | null;
+}) {
   const [preview, setPreview] = useState<string | null>(null);
   const [status, setStatus] = useState<"idle" | "uploading" | "error">("idle");
+  const [error, setError] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const sendRef = useRef<(f: File) => void>(() => {});
 
   const send = async (file: File) => {
+    setError(null);
+    if (/\.jxr$/i.test(file.name) || file.type === "image/vnd.ms-photo") {
+      setError("Les captures HDR (.jxr) ne sont pas lisibles par le navigateur. Colle plutôt la capture avec Ctrl+V, ou utilise la version PNG.");
+      return;
+    }
     if (!file.type.startsWith("image/")) return;
+    setPreview(URL.createObjectURL(file));
+    onFile(file);
     setStatus("uploading");
     onUploading(true);
-    setPreview(URL.createObjectURL(file));
     try {
       const webp = await toWebp(file);
-      const res = await fetch("/api/upload", {
-        method: "POST",
-        headers: { "content-type": "image/webp" },
-        body: webp,
-      });
+      const res = await fetch("/api/upload", { method: "POST", headers: { "content-type": "image/webp" }, body: webp });
       const json = (await res.json()) as { url?: string; error?: string };
       if (!res.ok || !json.url) throw new Error(json.error ?? "envoi");
-      setUrl(json.url);
+      onUploaded(json.url);
       setStatus("idle");
     } catch {
       setStatus("error");
-      setUrl("");
+      onUploaded("");
     } finally {
       onUploading(false);
     }
@@ -211,31 +359,24 @@ function ProofField({ onUploading }: { onUploading: (v: boolean) => void }) {
 
   const clear = () => {
     setPreview(null);
-    setUrl("");
     setStatus("idle");
+    onUploaded("");
   };
 
   return (
     <div>
-      <span className="mb-2 block text-ink-2">
-        Capture du classement <span className="text-ink-3">facultatif</span>
-      </span>
-      <input type="hidden" name="proofUrl" value={url} />
       {preview ? (
         <div className="overflow-hidden rounded-xl bg-card hairline">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={preview}
-            alt="Aperçu de la capture"
-            className={`w-full transition-opacity ${status === "uploading" ? "opacity-50" : ""}`}
-          />
-          <div className="flex items-center justify-between px-4 py-2 text-[13px]">
-            <span className={status === "error" ? "text-bad" : "text-ink-3"}>
-              {status === "uploading" ? "Envoi…" : status === "error" ? "L'envoi a échoué, réessaie" : "Capture prête"}
+          <img src={preview} alt="Capture du classement" className="max-h-[320px] w-full object-contain" />
+          <div className="flex items-center justify-between gap-4 border-t border-line px-4 py-3 text-[13px]">
+            <span className={`flex items-center gap-2 ${status === "error" ? "text-bad" : "text-ink-2"}`}>
+              {reading && <Loader2 size={16} strokeWidth={1.5} className="animate-spin" />}
+              {reading ?? (status === "error" ? "La capture n'a pas pu être envoyée, réessaie" : note ?? "Capture prête")}
             </span>
-            <button type="button" onClick={clear} className="flex items-center gap-1 text-ink-2 hover:text-ink">
+            <button type="button" onClick={clear} className="flex shrink-0 items-center gap-1 text-ink-2 hover:text-ink">
               <X size={16} strokeWidth={1.5} />
-              Retirer
+              Changer
             </button>
           </div>
         </div>
@@ -249,16 +390,19 @@ function ProofField({ onUploading }: { onUploading: (v: boolean) => void }) {
             const f = e.dataTransfer.files[0];
             if (f) void send(f);
           }}
-          className="flex h-28 w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line-strong text-ink-2 transition-colors hover:border-ink-3 hover:text-ink"
+          className="flex h-40 w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line-strong text-ink-2 transition-colors hover:border-ink-3 hover:text-ink"
         >
-          <ImagePlus size={18} strokeWidth={1.5} />
-          <span>
-            Dépose la capture, clique, ou colle-la avec{" "}
+          <ImagePlus size={20} strokeWidth={1.5} />
+          <span className="text-[16px] text-ink">Dépose la capture du classement</span>
+          <span className="text-[13px]">
+            ou clique, ou colle-la avec{" "}
             <kbd className="num rounded bg-raised px-1.5 py-0.5 text-[12px] hairline">Ctrl</kbd>{" "}
             <kbd className="num rounded bg-raised px-1.5 py-0.5 text-[12px] hairline">V</kbd>
+            . La zone et les scores se remplissent tout seuls.
           </span>
         </button>
       )}
+      {error && <p className="mt-2 text-[13px] text-bad">{error}</p>}
       <input
         ref={input}
         type="file"
