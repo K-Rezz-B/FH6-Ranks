@@ -27,6 +27,8 @@ export const players = pgTable("players", {
   codeHash: text("code_hash"),
   discordId: text("discord_id").unique(),
   discordAvatar: text("discord_avatar"),
+  // Dernière fois que le pilote a vu le récapitulatif « Depuis ta dernière visite »
+  lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -70,6 +72,8 @@ export const records = pgTable(
     achievedOn: date("achieved_on").notNull(),
     youtubeUrl: text("youtube_url"),
     proofUrl: text("proof_url"),
+    // Pilote qui a saisi le score (peut être un autre, via une capture qui montre plusieurs pilotes)
+    addedBy: integer("added_by").references(() => players.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

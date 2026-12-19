@@ -1,0 +1,2 @@
+ALTER TABLE "records" ADD COLUMN "added_by" integer;--> statement-breakpoint
+ALTER TABLE "records" ADD CONSTRAINT "records_added_by_players_id_fk" FOREIGN KEY ("added_by") REFERENCES "public"."players"("id") ON DELETE set null ON UPDATE no action;

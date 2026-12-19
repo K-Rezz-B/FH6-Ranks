@@ -152,7 +152,7 @@ export function RecordForm({
       </div>
 
       <fieldset>
-        <legend className="mb-2 text-ink-2">{type === "trailblazer" ? "Temps" : "Scores"}</legend>
+        <legend className="mb-2 text-ink-2">{type === "trailblazer" ? "Temps restant" : "Scores"}</legend>
         <ul className="flex flex-col gap-2">
           {rowInfo.map((r, i) => {
             const p = byId.get(r.playerId);

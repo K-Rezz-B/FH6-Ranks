@@ -48,6 +48,7 @@ export async function currentPlayer() {
         color: schema.players.color,
         discordId: schema.players.discordId,
         discordAvatar: schema.players.discordAvatar,
+        lastSeenAt: schema.players.lastSeenAt,
       })
       .from(schema.players)
       .where(eq(schema.players.id, id));

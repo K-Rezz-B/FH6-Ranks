@@ -95,6 +95,7 @@ async function saveCapture(meId: number, input: CaptureInput) {
           // La vidéo appartient à celui qui poste ; la capture prouve tous les scores qu'elle montre
           youtubeUrl: p.playerId === meId && youtubeUrl ? youtubeUrl : null,
           proofUrl: proofUrl || null,
+          addedBy: meId,
         })),
       );
   }
@@ -210,4 +211,12 @@ export async function createInvite(): Promise<{ url?: string; error?: string }> 
   const host = h.get("x-forwarded-host") ?? h.get("host");
   const proto = h.get("x-forwarded-proto") ?? "https";
   return { url: `${proto}://${host}/invitation/${token}` };
+}
+
+/* ---------- Récapitulatif ---------- */
+
+/** Le pilote a lu « Depuis ta dernière visite » : la prochaine fenêtre partira de maintenant */
+export async function markDigestSeen() {
+  const me = await requirePlayer();
+  await db().update(schema.players).set({ lastSeenAt: new Date() }).where(eq(schema.players.id, me.id));
 }

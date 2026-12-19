@@ -33,7 +33,7 @@ export async function loadAll() {
   const [activities, players, records] = await Promise.all([
     db().select().from(schema.activities).orderBy(asc(schema.activities.id)),
     db()
-      .select({ id: schema.players.id, name: schema.players.name, color: schema.players.color })
+      .select({ id: schema.players.id, name: schema.players.name, color: schema.players.color, createdAt: schema.players.createdAt })
       .from(schema.players)
       .orderBy(asc(schema.players.createdAt)),
     db()

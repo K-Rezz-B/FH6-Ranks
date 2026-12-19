@@ -43,13 +43,14 @@ export const ACTIVITY_TYPES: Record<ActivityType, TypeConfig> = {
     decimals: 1,
     inputHint: "214,8",
   },
+  // « Mégatrail » dans le jeu : on garde le temps restant à l'arrivée, le plus élevé gagne
   trailblazer: {
-    label: "Trailblazer",
-    plural: "Trailblazers",
-    unit: "",
-    higherIsBetter: false,
+    label: "Mégatrail",
+    plural: "Mégatrails",
+    unit: "s",
+    higherIsBetter: true,
     decimals: 3,
-    inputHint: "1:23,456",
+    inputHint: "45,171",
   },
 };
 
@@ -71,16 +72,9 @@ const nf = (decimals: number) =>
     maximumFractionDigits: decimals,
   });
 
-function formatTime(seconds: number) {
-  const m = Math.floor(seconds / 60);
-  const s = seconds - m * 60;
-  const sec = s.toFixed(3).padStart(6, "0").replace(".", ",");
-  return m > 0 ? `${m}:${sec}` : sec;
-}
 
 /** Valeur seule, sans unité : « 178 180 », « 1:23,456 » */
 export function formatValue(type: ActivityType, value: number) {
-  if (type === "trailblazer") return formatTime(value);
   return nf(ACTIVITY_TYPES[type].decimals).format(value);
 }
 
@@ -93,7 +87,7 @@ export function formatWithUnit(type: ActivityType, value: number) {
 /** Écart signé, du point de vue de celui qui est derrière : « −7 807 » */
 export function formatGap(type: ActivityType, gap: number) {
   const abs = Math.abs(gap);
-  const body = type === "trailblazer" ? formatTime(abs) : formatValue(type, abs);
+  const body = formatValue(type, abs);
   return `${gap >= 0 ? "+" : "−"}${body}`;
 }
 

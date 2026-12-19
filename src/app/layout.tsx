@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "leaflet/dist/leaflet.css";
 import "./globals.css";
+import { DigestGate } from "@/components/digest-gate";
 import { Header } from "@/components/header";
 
 const sans = Geist({ subsets: ["latin"], variable: "--font-geist-sans" });
@@ -18,6 +19,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="min-h-dvh">
         <Header />
         <main className="mx-auto w-full max-w-[1520px] px-4 pb-16 sm:px-8">{children}</main>
+        <DigestGate />
       </body>
     </html>
   );

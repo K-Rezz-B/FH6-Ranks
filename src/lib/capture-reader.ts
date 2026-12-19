@@ -28,7 +28,7 @@ const TYPE_PREFIXES: [RegExp, ActivityType][] = [
   [/panneau\s*(de\s*)?danger/i, "danger_sign"],
   [/zone\s*de\s*vitesse/i, "speed_zone"],
   [/radar/i, "speed_trap"],
-  [/trail\s*blazer/i, "trailblazer"],
+  [/m[ée]ga\s*trail|trail\s*blazer/i, "trailblazer"],
 ];
 
 let workerPromise: Promise<Worker> | null = null;
