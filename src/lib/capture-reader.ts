@@ -16,6 +16,8 @@ export type CaptureResult = {
   /** Type deviné même quand le nom de la zone n'a pas été lu */
   type: ActivityType | null;
   rows: { playerId: number; value: number }[];
+  /** Nom de zone lu dans le titre, même s'il ne correspond à aucune zone connue */
+  titleName: string;
 };
 
 type Img = { d: Uint8ClampedArray; w: number; h: number };
@@ -122,7 +124,7 @@ function finish(titleText: string, rows: RawRow[], activities: ReaderActivity[])
   const parsed = rows
     .map((r) => ({ playerId: r.playerId, value: extractValue(r.raw, t) }))
     .filter((r): r is { playerId: number; value: number } => r.value !== null);
-  return { activityId, type: t, rows: parsed };
+  return { activityId, type: t, rows: parsed, titleName: rest.length >= 3 ? rest : "" };
 }
 
 function matchPlayer(text: string, players: ReaderPlayer[]) {

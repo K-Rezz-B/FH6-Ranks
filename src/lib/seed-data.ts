@@ -34,7 +34,7 @@ export const SEED_ACTIVITIES: Seed[] = [
   ["drift", "Shirakawa Curves", "Courbes de Shirakawa", "Minamino"],
   ["drift", "Turbine Trail", "Sentier des éoliennes", "Ito"],
   ["drift", "Mt. Haruna", "Mont Haruna", "Takashiro"],
-  ["drift", "Hairpin", "L'épingle", "Shimanoyama"],
+  ["drift", "Hairpin", "Virage en épingle", "Shimanoyama"],
   ["drift", "River Run", "Course de la rivière", "Ohtani"],
   ["drift", "Kodachi Run", "Course de Kodachi", "Ito"],
   ["drift", "Tokyo City Docks", "Docks de Tokyo", "Tokyo City"],

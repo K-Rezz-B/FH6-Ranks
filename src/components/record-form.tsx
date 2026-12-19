@@ -79,13 +79,24 @@ export function RecordForm({
         setReading,
       );
       const found = choices.find((c) => c.id === res.activityId);
+      // Un titre lu mais non reconnu, ou d'un autre type : on vide la zone plutôt que de garder la mauvaise
+      const keep = !found && !res.titleName && (!res.type || res.type === choice?.type);
       if (found) setActivityId(found.id);
-      const t = found?.type ?? (activityId ? choice?.type : res.type) ?? null;
+      else if (!keep) setActivityId("");
+      const t = found?.type ?? (keep ? choice?.type : res.type) ?? null;
       if (res.rows.length) {
         setRows(res.rows.map((r) => ({ playerId: r.playerId, raw: t ? formatValue(t, r.value) : String(r.value) })));
       }
       const notes: string[] = [];
-      notes.push(found ? `Zone reconnue : ${found.name}` : "Zone non reconnue, choisis-la dans la liste");
+      notes.push(
+        found
+          ? `Zone reconnue : ${found.name}`
+          : res.titleName
+            ? `Zone « ${res.titleName} » introuvable, choisis-la dans la liste`
+            : keep && choice
+              ? `Zone non indiquée sur la capture, ${choice.name} conservée`
+              : "Zone non reconnue, choisis-la dans la liste",
+      );
       notes.push(res.rows.length ? `${res.rows.length} score${res.rows.length > 1 ? "s" : ""} lu${res.rows.length > 1 ? "s" : ""}` : "Aucun score lu, tape-le à la main");
       setReadNote(notes.join(" · "));
     } catch {
