@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { Plus, X } from "lucide-react";
 import { markDigestSeen } from "@/app/actions";
 import { formatGap } from "@/lib/activities";
-import type { Digest, DigestEvent } from "@/lib/digest";
+import type { Digest } from "@/lib/digest";
 import { formatShortDate, parisEndOfDay } from "@/lib/week";
 import { Value } from "./value";
 
@@ -29,8 +29,7 @@ export function DigestModal({ digest, firstTime }: { digest: Digest; firstTime: 
   }, [open]);
 
   if (!open) return null;
-  const { taken, others, newPlayers, challenge } = digest;
-  const quiet = taken.length === 0 && others.length === 0 && newPlayers.length === 0;
+  const { taken, challenge } = digest;
 
   return (
     <div className="fixed inset-0 z-[3000] grid place-items-center bg-black/70 p-4" onClick={close}>
@@ -92,31 +91,12 @@ export function DigestModal({ digest, firstTime }: { digest: Digest; firstTime: 
             </section>
           )}
 
-          {(others.length > 0 || newPlayers.length > 0) && (
-            <section>
-              {taken.length > 0 && <h3 className="mb-2 text-[13px] text-ink-3">Aussi</h3>}
-              <ul className="flex flex-col">
-                {newPlayers.map((p) => (
-                  <li key={`p${p.id}`} className="flex items-center gap-3 border-t border-line py-2.5 first:border-t-0">
-                    <span className="h-4 w-[3px] shrink-0 rounded-full" style={{ background: p.color }} />
-                    <span>
-                      <span style={{ color: p.color }}>{p.name}</span> a rejoint FH6 Ranks
-                    </span>
-                  </li>
-                ))}
-                {others.map((e) => (
-                  <EventLine key={e.id} e={e} onNavigate={close} />
-                ))}
-              </ul>
-            </section>
-          )}
-
-          {quiet && <p className="text-ink-2">Aucun nouveau score depuis ta dernière visite.</p>}
+          {taken.length === 0 && <p className="text-ink-2">Personne ne t'a repris de record.</p>}
 
           {challenge && (
             <section className="rounded-xl bg-page px-4 py-3 hairline">
               <p className="text-[13px] text-sodium">
-                {challenge.newWeek ? "Nouveau défi de la semaine" : "Défi de la semaine"}
+                {challenge.newWeek && !firstTime ? "Nouveau défi de la semaine" : "Défi de la semaine"}
               </p>
               <Link href="/" onClick={close} className="mt-0.5 block text-[16px] font-medium hover:underline hover:underline-offset-4">
                 {challenge.zone.name}
@@ -139,38 +119,6 @@ export function DigestModal({ digest, firstTime }: { digest: Digest; firstTime: 
         </div>
       </div>
     </div>
-  );
-}
-
-function EventLine({ e, onNavigate }: { e: DigestEvent; onNavigate: () => void }) {
-  const verb =
-    e.kind === "forMe"
-      ? "Score ajouté pour toi"
-      : e.kind === "lead"
-        ? e.from
-          ? `${e.player.name} reprend la tête à ${e.from.name}`
-          : `${e.player.name} pose le premier record`
-        : e.gap === null
-          ? `${e.player.name} pose son premier score`
-          : `${e.player.name} progresse`;
-  return (
-    <li className="flex items-center gap-3 border-t border-line py-2.5 first:border-t-0">
-      <span className="h-4 w-[3px] shrink-0 rounded-full" style={{ background: e.player.color }} />
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-[14px]">
-          {verb} ·{" "}
-          <Link href={`/zones/${e.zone.slug}`} onClick={onNavigate} className="text-ink-2 hover:text-ink hover:underline hover:underline-offset-4">
-            {e.zone.name}
-          </Link>
-        </p>
-      </div>
-      <span className="shrink-0 text-right text-[13px]">
-        <Value type={e.zone.type} value={e.value} />
-        {e.gap !== null && e.gap !== 0 && (
-          <span className="ml-2 text-ink-3 tabular-nums">{formatGap(e.zone.type, e.gap)}</span>
-        )}
-      </span>
-    </li>
   );
 }
 
