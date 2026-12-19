@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { RecordForm, type Choice } from "@/components/record-form";
 import { currentPlayer } from "@/lib/auth";
@@ -30,7 +31,10 @@ export default async function AddPage({ searchParams }: { searchParams: Promise<
       <h1 className="text-[28px] leading-[1.15] font-medium">Nouveau record</h1>
       <p className="mt-2 text-ink-2">
         Dépose la capture du classement : la zone et les scores de chacun sont lus automatiquement, tu n'as plus qu'à
-        vérifier.
+        vérifier.{" "}
+        <Link href="/ajouter/lot" className="text-ink underline-offset-4 hover:underline">
+          Plusieurs captures à importer ?
+        </Link>
       </p>
       <RecordForm
         choices={choices}

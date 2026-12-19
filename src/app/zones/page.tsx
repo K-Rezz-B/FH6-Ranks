@@ -6,7 +6,8 @@ import { buildFeed, buildViews, loadAll } from "@/lib/data";
 export const metadata = { title: "Zones" };
 export const dynamic = "force-dynamic";
 
-export default async function ZonesPage() {
+export default async function ZonesPage({ searchParams }: { searchParams: Promise<{ statut?: string }> }) {
+  const { statut } = await searchParams;
   const [{ activities, players, records }, me] = await Promise.all([loadAll(), currentPlayer()]);
   const views = buildViews(activities, players, records);
   const feed = buildFeed(activities, players, records).slice(0, 10);
@@ -19,7 +20,12 @@ export default async function ZonesPage() {
           {players.length} pilotes · <span className="tabular-nums">{records.length}</span> runs enregistrés
         </p>
       </div>
-      <Board views={views} meId={me?.id ?? null} aside={<RecentFeed items={feed} />} />
+      <Board
+        views={views}
+        meId={me?.id ?? null}
+        initialStatus={statut === "a-reprendre" ? "chase" : "all"}
+        aside={<RecentFeed items={feed} />}
+      />
     </div>
   );
 }

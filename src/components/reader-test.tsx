@@ -26,7 +26,7 @@ export function ReaderTest({ activities, players }: { activities: ReaderActivity
             const r = await readCapture(f, activities, players, setStep);
             const zone = activities.find((a) => a.id === r.activityId)?.name ?? `— (type ${r.type ?? "?"})`;
             const rows = r.rows.map((x) => `${players.find((p) => p.id === x.playerId)?.name}=${x.value}`).join("  ");
-            out.push(`${f.name} | ${zone} | ${rows} | ${Math.round(performance.now() - t0)} ms`);
+            out.push(`${f.name} | ${zone} [titre lu : ${r.titleName}] | ${rows} | ${Math.round(performance.now() - t0)} ms`);
             setLines([...out]);
           }
           setStep("terminé");

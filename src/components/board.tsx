@@ -16,14 +16,16 @@ export function Board({
   views,
   meId,
   aside,
+  initialStatus = "all",
 }: {
   views: ActivityView[];
   meId: number | null;
   aside: React.ReactNode;
+  initialStatus?: Status;
 }) {
   const router = useRouter();
   const [type, setType] = useState<ActivityType>("drift");
-  const [status, setStatus] = useState<Status>("all");
+  const [status, setStatus] = useState<Status>(meId || initialStatus === "empty" ? initialStatus : "all");
   const [query, setQuery] = useState("");
   const [hover, setHover] = useState<number | null>(null);
 
@@ -31,14 +33,25 @@ export function Board({
 
   const rows = useMemo(() => {
     const q = normalize(query);
-    return ofType.filter((v) => {
+    const list = ofType.filter((v) => {
       if (q && !normalize(`${v.nameFr} ${v.nameEn} ${v.region}`).includes(q)) return false;
       const leader = v.standings[0]?.player.id;
       if (status === "empty") return v.standings.length === 0;
       if (status === "lead") return leader === meId;
-      if (status === "chase") return meId !== null && leader !== undefined && leader !== meId;
+      if (status === "chase")
+        return meId !== null && leader !== undefined && leader !== meId && v.standings.some((s) => s.player.id === meId);
       return true;
     });
+    // À reprendre : de la plus proche du leader à la plus lointaine
+    if (status === "chase" && meId) {
+      const pct = (v: ActivityView) => {
+        const lead = v.standings[0].best.value;
+        const mine = v.standings.find((s) => s.player.id === meId)?.best.value;
+        return mine === undefined ? Infinity : Math.abs(lead - mine) / Math.abs(lead || 1);
+      };
+      return [...list].sort((a, b) => pct(a) - pct(b));
+    }
+    return list;
   }, [ofType, query, status, meId]);
 
   const visible = new Set(rows.map((r) => r.id));

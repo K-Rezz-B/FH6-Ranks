@@ -70,7 +70,7 @@ export async function readCapture(
     onStep?.("Lecture du nom de la zone");
     const title = findTitle(img, header);
     const titleText = title
-      ? await readBox({ x0: header.xL, x1: header.xL + W * 0.85, y0: title.y0, y1: title.y1, dark: true })
+      ? await readBox({ x0: header.xL, x1: title.x1, y0: title.y0, y1: title.y1, dark: true })
       : "";
     const rows: RawRow[] = [];
     const lines = findRows(img, header);
@@ -106,13 +106,15 @@ type RawRow = { playerId: number; raw: string };
 function finish(titleText: string, rows: RawRow[], activities: ReaderActivity[]): CaptureResult {
   const prefix = TYPE_PREFIXES.find(([re]) => re.test(titleText));
   const type = prefix?.[1] ?? null;
-  const rest = prefix ? titleText.replace(prefix[0], "").trim() : titleText;
+  // Bords du bandeau lus comme « | » ou « ] » : on ne garde que du texte
+  const rest = (prefix ? titleText.replace(prefix[0], "") : titleText).replace(/^[^\p{L}\d]+|[^\p{L}\d]+$/gu, "");
   let activityId: number | null = null;
   if (rest.length >= 3) {
     let best = 0;
     for (const a of activities) {
       if (type && a.type !== type) continue;
-      const s = similarity(rest, a.name);
+      // Les caractères parasites en fin de titre ne doivent pas faire rater une zone au nom court
+      const s = Math.max(similarity(rest, a.name), similarity(rest.slice(0, a.name.length + 2), a.name));
       if (s > best) {
         best = s;
         activityId = a.id;
@@ -251,7 +253,20 @@ function findTitle(img: Img, hd: Header) {
       break;
     }
   }
-  return y1 > 0 && y0 > 0 && y1 - y0 > 20 ? { y0, y1 } : null;
+  if (!(y1 > 0 && y0 > 0 && y1 - y0 > 20)) return null;
+  // Bord droit du bandeau : on avance tant que les pixels restent sans couleur (noir ou texte blanc)
+  const ym = Math.round((y0 + y1) / 2);
+  let x1 = Math.round(hd.xL + W * 0.02);
+  let colored = 0;
+  for (let x = x1; x < img.w; x++) {
+    const [r, g, b] = px(img, x, ym);
+    const [r2, g2, b2] = px(img, x, Math.round(y0 + (y1 - y0) * 0.2));
+    const isColored = Math.max(r, g, b) - Math.min(r, g, b) >= 40 && Math.max(r2, g2, b2) - Math.min(r2, g2, b2) >= 40;
+    colored = isColored ? colored + 1 : 0;
+    if (colored >= 6) break;
+    x1 = x;
+  }
+  return { y0, y1, x1: Math.min(img.w, x1 + 4) };
 }
 
 /** Découpe une case, met le texte en noir sur blanc, agrandit et ajoute une marge */
