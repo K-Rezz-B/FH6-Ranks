@@ -10,6 +10,7 @@ import { ACTIVITY_TYPES, advantage, formatGap } from "@/lib/activities";
 import { currentPlayer } from "@/lib/auth";
 import { buildFeed, computeStandings, leaderSince, loadAll } from "@/lib/data";
 import { daysBetween, formatDate, todayParis } from "@/lib/week";
+import { Crown } from "@/components/crown";
 
 export const dynamic = "force-dynamic";
 
@@ -105,7 +106,10 @@ export default async function ZonePage({
                     >
                       <span className="text-ink-3 tabular-nums">{i + 1}</span>
                       <span className={`w-1 rounded-full ${i === 0 ? "h-8" : "h-5"}`} style={{ background: s.player.color }} />
-                      <span className={`truncate ${i === 0 ? "text-[16px] font-medium" : ""}`}>{s.player.name}</span>
+                      <span className={`flex min-w-0 items-center gap-2 ${i === 0 ? "text-[16px] font-medium" : ""}`}>
+                        <span className="truncate">{s.player.name}</span>
+                        <Crown player={s.player} />
+                      </span>
                       <Value
                         type={activity.type}
                         value={s.best.value}

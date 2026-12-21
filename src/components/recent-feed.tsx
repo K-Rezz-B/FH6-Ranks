@@ -3,6 +3,7 @@ import { advantage, formatGap } from "@/lib/activities";
 import type { FeedItem } from "@/lib/data";
 import { formatShortDate } from "@/lib/week";
 import { Value } from "./value";
+import { Crown } from "./crown";
 
 export function RecentFeed({ items }: { items: FeedItem[] }) {
   return (
@@ -17,6 +18,7 @@ export function RecentFeed({ items }: { items: FeedItem[] }) {
               <div className="flex items-baseline gap-2">
                 <span className="h-3 w-[3px] shrink-0 self-center rounded-full" style={{ background: player.color }} />
                 <span className="truncate">{player.name}</span>
+                <Crown player={player} className="self-center" />
                 <span className="ml-auto shrink-0 text-[12px] text-ink-3 tabular-nums">
                   {formatShortDate(record.achievedOn)}
                 </span>

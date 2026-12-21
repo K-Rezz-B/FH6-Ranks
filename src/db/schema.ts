@@ -82,7 +82,16 @@ export const records = pgTable(
   ],
 );
 
+// Voiture imposée pour le défi d'une semaine, choisie par le vainqueur de la semaine précédente
+export const weekCars = pgTable("week_cars", {
+  weekStart: date("week_start").primaryKey(),
+  car: text("car").notNull(),
+  chosenBy: integer("chosen_by").references(() => players.id, { onDelete: "set null" }),
+  chosenAt: timestamp("chosen_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export type Player = typeof players.$inferSelect;
 export type Activity = typeof activities.$inferSelect;
 export type RecordRow = typeof records.$inferSelect;
+export type WeekCar = typeof weekCars.$inferSelect;
 export type ActivityType = (typeof activityType.enumValues)[number];

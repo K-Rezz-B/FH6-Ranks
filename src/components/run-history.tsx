@@ -8,6 +8,7 @@ import { advantage, formatGap } from "@/lib/activities";
 import { formatDate } from "@/lib/week";
 import { parseYoutube, youtubeEmbed, youtubeThumb } from "@/lib/youtube";
 import { Value } from "./value";
+import { Crown } from "./crown";
 
 export type HistoryItem = {
   id: number;
@@ -15,7 +16,7 @@ export type HistoryItem = {
   value: number;
   youtubeUrl: string | null;
   proofUrl: string | null;
-  player: { id: number; name: string; color: string };
+  player: { id: number; name: string; color: string; championStreak?: number };
   tookFrom: string | null;
   leadGap: number | null;
   previous: number | null;
@@ -48,6 +49,7 @@ export function RunHistory({
                 <span className="flex items-center gap-2 truncate max-sm:order-1">
                   <span className="h-3.5 w-[3px] shrink-0 rounded-full" style={{ background: it.player.color }} />
                   {it.player.name}
+                  <Crown player={it.player} />
                 </span>
                 <Value type={type} value={it.value} className="text-right max-sm:order-3 max-sm:text-left" />
                 <span className="text-[13px] max-sm:order-5 max-sm:col-span-2">

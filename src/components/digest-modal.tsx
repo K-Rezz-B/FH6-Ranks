@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { Play, X } from "lucide-react";
+import { Car, Crown as CrownIcon, Play, X } from "lucide-react";
 import { markDigestSeen } from "@/app/actions";
 import { formatGap } from "@/lib/activities";
 import type { Digest, TakenRecord } from "@/lib/digest";
 import type { PublicPlayer } from "@/lib/data";
 import { formatShortDate, parisEndOfDay } from "@/lib/week";
+import { Crown } from "./crown";
 import { Value } from "./value";
 
 /** Récapitulatif en mode duel : records perdus face au rival, puis le défi de la semaine */
@@ -31,7 +32,7 @@ export function DigestModal({ digest, firstTime }: { digest: Digest; firstTime: 
   }, [open]);
 
   if (!open) return null;
-  const { me, taken, challenge } = digest;
+  const { me, taken, challenge, lastWeek } = digest;
 
   // Le rival principal : celui qui t'a pris le plus de zones
   const counts = new Map<number, { p: PublicPlayer; n: number }>();
@@ -68,12 +69,14 @@ export function DigestModal({ digest, firstTime }: { digest: Digest; firstTime: 
           )}
 
           <h2 id="duel-title" className={`${rival ? "mt-5" : "mt-2"} text-[24px] leading-8 font-medium tracking-[-0.01em]`}>
-            {headline(taken, rivals.length, rival)}
+            {headline(taken, rivals.length, rival, lastWeek)}
           </h2>
-          <p className="mt-1 text-ink-2">{subline(taken)}</p>
+          <p className="mt-1 text-ink-2">{subline(taken, lastWeek)}</p>
         </div>
 
         <div className="flex flex-col gap-3 overflow-y-auto px-6 py-5">
+          {lastWeek && <Verdict v={lastWeek} onGo={close} />}
+
           {taken.map((t) => (
             <DuelCard key={t.id} t={t} me={me} onGo={close} />
           ))}
@@ -90,6 +93,12 @@ export function DigestModal({ digest, firstTime }: { digest: Digest; firstTime: 
                 {challenge.zone.name}
               </Link>
               <p className="mt-0.5 text-[13px] text-ink-2">{challengeLine(challenge)}</p>
+              {challenge.car && (
+                <p className="mt-1.5 flex items-center gap-1.5 text-[13px] text-ink-2">
+                  <Car size={14} strokeWidth={1.5} className="text-sodium" />
+                  Voiture imposée : <span className="text-ink">{challenge.car}</span>
+                </p>
+              )}
             </section>
           )}
         </div>
@@ -100,7 +109,7 @@ export function DigestModal({ digest, firstTime }: { digest: Digest; firstTime: 
             onClick={close}
             className="press h-11 rounded-lg bg-ink px-5 font-medium text-ground hover:bg-white"
           >
-            {taken.length ? "Défi accepté" : "Bien reçu"}
+            {taken.length || (lastWeek && !lastWeek.isMe) ? "Défi accepté" : "Bien reçu"}
           </button>
           {taken.length > 0 && (
             <button onClick={close} className="h-11 px-3 text-ink-2 transition-colors hover:text-ink">
@@ -120,8 +129,9 @@ function Fighter({ player, label, align }: { player: PublicPlayer | null; label:
       <span className="h-12 w-1.5 shrink-0 rounded-full" style={{ background: player?.color ?? "var(--color-line-strong)" }} />
       <div className="min-w-0">
         <p className="text-[12px] text-ink-3">{label}</p>
-        <p className="truncate text-[18px] leading-6 font-medium" style={{ color: player?.color }}>
-          {player?.name ?? "—"}
+        <p className={`flex items-center gap-1.5 text-[18px] leading-6 font-medium ${right ? "justify-end" : ""}`} style={{ color: player?.color }}>
+          <span className="truncate">{player?.name ?? "—"}</span>
+          {player && <Crown player={player} size={16} />}
         </p>
       </div>
     </div>
@@ -199,14 +209,16 @@ function ScoreBar({
   );
 }
 
-function headline(taken: TakenRecord[], rivalCount: number, rival: PublicPlayer | null) {
+function headline(taken: TakenRecord[], rivalCount: number, rival: PublicPlayer | null, lw: Digest["lastWeek"]) {
+  if (taken.length === 0 && lw) return lw.isMe ? "La couronne est à toi" : `${lw.winner.name} prend la couronne`;
   if (taken.length === 0) return "Personne n'a osé toucher à tes records";
   if (rivalCount > 1) return `On t'a repris ${taken.length} zones`;
   if (taken.length === 1) return `${rival!.name} t'a repris ${taken[0].zone.name}`;
   return `${rival!.name} t'a repris ${taken.length} zones`;
 }
 
-function subline(taken: TakenRecord[]) {
+function subline(taken: TakenRecord[], lw: Digest["lastWeek"]) {
+  if (taken.length === 0 && lw) return lw.isMe ? "Et personne n'a osé toucher à tes records." : "La revanche commence maintenant.";
   if (taken.length === 0) return "Ta couronne tient toujours. Reste à défendre la semaine.";
   if (taken.length === 1) return "Doublé pendant ton absence. À toi de répondre.";
   return "Ton absence n'est pas passée inaperçue. À toi de répondre.";
@@ -219,7 +231,7 @@ function taunt(t: TakenRecord) {
   if (p < 0.01) return "Perdu d'un cheveu. Un bon run et c'est réglé.";
   if (p < 0.05) return "Rien d'insurmontable. Il suffit d'y retourner.";
   if (p < 0.15) return "L'écart s'est creusé. Il va falloir sortir le grand jeu.";
-  return "La barre est très haut. Défi relevé ou pas ?";
+  return "La barre est placée très haut. Défi relevé ou pas ?";
 }
 
 function challengeLine(c: NonNullable<Digest["challenge"]>) {
@@ -249,4 +261,39 @@ function relative(iso: string) {
   if (day(d) === today) return `aujourd'hui à ${time}`;
   if (day(d) === yesterday) return `hier à ${time}`;
   return `le ${formatShortDate(day(d))} à ${time}`;
+}
+
+/** Verdict de la semaine écoulée : qui porte la couronne et qui impose la voiture */
+function Verdict({ v, onGo }: { v: NonNullable<Digest["lastWeek"]>; onGo: () => void }) {
+  return (
+    <section className={`rounded-xl px-4 py-4 ${v.isMe ? "border border-sodium/60 bg-sodium/[0.06]" : "hairline"}`}>
+      <p className="flex items-center gap-1.5 text-[13px] text-sodium">
+        <CrownIcon size={14} strokeWidth={1.75} />
+        Verdict · {formatShortDate(v.start)} → {formatShortDate(v.end)}
+      </p>
+      <p className="mt-1 text-[18px] leading-6 font-medium">
+        {v.isMe ? "Tu remportes" : <span style={{ color: v.winner.color }}>{v.winner.name}</span>}
+        {v.isMe ? " " : " remporte "}
+        <Link href={`/zones/${v.zone.slug}`} onClick={onGo} className="hover:underline hover:underline-offset-4">
+          {v.zone.name}
+        </Link>
+      </p>
+      <p className="mt-1 text-[13px] text-ink-2">
+        <Value type={v.zone.type} value={v.value} className="text-ink" />
+        {v.isMe
+          ? <>{v.runnerUp ? `, ${formatGap(v.zone.type, v.runnerUp.gap)} devant ${v.runnerUp.name}` : ""}.{v.streak > 1 ? ` ${v.streak} semaines de suite.` : ""} La couronne est à toi jusqu'à dimanche, et c'est toi qui imposes la voiture du défi.</>
+          : <>{v.streak > 1 ? `, ${v.streak}e semaine de suite` : ""}. {v.myRank && v.myGap !== null ? `Tu finis ${v.myRank}e à ${formatGap(v.zone.type, v.myGap)}.` : "Tu n'as pas roulé."} Couronne et voiture imposée pour {v.winner.name} cette semaine.</>}
+      </p>
+      {v.chooseCar && (
+        <Link
+          href="/#voiture-imposee"
+          onClick={onGo}
+          className="press mt-3 inline-flex h-9 items-center gap-2 rounded-lg bg-ink px-4 text-[13px] font-medium text-ground hover:bg-white"
+        >
+          <Car size={16} strokeWidth={1.5} />
+          Imposer la voiture
+        </Link>
+      )}
+    </section>
+  );
 }

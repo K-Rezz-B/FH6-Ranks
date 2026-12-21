@@ -3,6 +3,7 @@ import { Play, Plus } from "lucide-react";
 import { ACTIVITY_TYPES, formatGap } from "@/lib/activities";
 import { formatPct, type ChaseItem } from "@/lib/priorities";
 import { Value } from "./value";
+import { Crown } from "./crown";
 
 /** Zones où le pilote connecté est le plus près du leader */
 export function ChaseList({ items, total }: { items: ChaseItem[]; total: number }) {
@@ -31,7 +32,7 @@ export function ChaseList({ items, total }: { items: ChaseItem[]; total: number 
                 </Link>
                 <p className="truncate text-[13px] text-ink-3">
                   {ACTIVITY_TYPES[zone.type].label} · <span className="tabular-nums">{formatGap(zone.type, gap)}</span> derrière{" "}
-                  <span style={{ color: leader.player.color }}>{leader.player.name}</span> (
+                  <span style={{ color: leader.player.color }}>{leader.player.name}</span> <Crown player={leader.player} size={12} /> (
                   <Value type={zone.type} value={leader.best.value} className="text-ink-2" />, toi{" "}
                   <Value type={zone.type} value={mine.best.value} className="text-ink-2" />)
                 </p>

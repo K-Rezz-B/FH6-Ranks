@@ -1,10 +1,15 @@
 import "server-only";
 import { asc } from "drizzle-orm";
+import { cache } from "react";
 import { db, schema } from "@/db";
 import type { Activity, Player, RecordRow } from "@/db/schema";
 import { advantage, beats } from "./activities";
+import { computePalmares } from "./challenge";
 
-export type PublicPlayer = Pick<Player, "id" | "name" | "color">;
+export type PublicPlayer = Pick<Player, "id" | "name" | "color"> & {
+  /** Vainqueur de la semaine dernière : nombre de semaines gagnées d'affilée */
+  championStreak?: number;
+};
 
 export type Standing = {
   player: PublicPlayer;
@@ -29,8 +34,9 @@ export type FeedItem = {
   previous: RecordRow | null;
 };
 
-export async function loadAll() {
-  const [activities, players, records] = await Promise.all([
+/** Toutes les données du site, chargées une fois par requête ; le champion en titre est marqué */
+export const loadAll = cache(async () => {
+  const [activities, players, records, weekCars] = await Promise.all([
     db().select().from(schema.activities).orderBy(asc(schema.activities.id)),
     db()
       .select({ id: schema.players.id, name: schema.players.name, color: schema.players.color, createdAt: schema.players.createdAt })
@@ -40,9 +46,13 @@ export async function loadAll() {
       .select()
       .from(schema.records)
       .orderBy(asc(schema.records.achievedOn), asc(schema.records.createdAt)),
+    db().select().from(schema.weekCars),
   ]);
-  return { activities, players, records };
-}
+  const palmares = computePalmares(buildViews(activities, players, records), records, players);
+  const champion = palmares.champion && players.find((p) => p.id === palmares.champion!.player.id);
+  if (champion) (champion as PublicPlayer).championStreak = palmares.champion!.streak;
+  return { activities, players: players as (typeof players[number] & PublicPlayer)[], records, weekCars, palmares };
+});
 
 export function computeStandings(
   activity: Activity,

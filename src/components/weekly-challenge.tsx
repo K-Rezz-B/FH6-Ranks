@@ -1,28 +1,36 @@
 import Link from "next/link";
 import { ArrowRight, Plus } from "lucide-react";
 import { advantage, formatGap } from "@/lib/activities";
-import type { Challenge } from "@/lib/challenge";
+import type { Challenge, Palmares } from "@/lib/challenge";
 import type { PublicPlayer } from "@/lib/data";
 import { formatShortDate, parisEndOfDay } from "@/lib/week";
 import { ChallengeMap } from "./challenge-map";
 import { Countdown } from "./countdown";
+import { Crown } from "./crown";
+import { ImposedCar } from "./imposed-car";
 import { Value } from "./value";
 
 export function WeeklyChallenge({
   challenge,
-  lastWeek,
-  wins,
-  loggedIn,
+  palmares,
+  players,
+  car,
+  meId,
 }: {
   challenge: Challenge;
-  lastWeek: Challenge | null;
-  wins: { player: PublicPlayer; count: number }[];
-  loggedIn: boolean;
+  palmares: Palmares;
+  players: PublicPlayer[];
+  car: { name: string; locked: boolean } | null;
+  meId: number | null;
 }) {
   const { zone, week, ranking } = challenge;
+  const loggedIn = meId !== null;
   const leader = ranking[0]?.best ? ranking[0] : null;
   const allTime = zone.standings[0];
-  const lastWinner = lastWeek?.ranking[0]?.best ? lastWeek.ranking[0] : null;
+  const last = palmares.weeks[0] ?? null;
+  const lastWinner = last?.winner ?? null;
+  const champion = palmares.champion;
+  const wins = players.map((p) => ({ player: p, count: palmares.wins.get(p.id) ?? 0 })).filter((w) => w.count > 0).sort((a, b) => b.count - a.count);
 
   return (
     <section className="overflow-hidden rounded-3xl bg-card hairline">
@@ -44,8 +52,12 @@ export function WeeklyChallenge({
             {zone.nameFr}
           </h1>
           <p className="mt-3 max-w-[36rem] text-[16px] leading-6 text-ink-2">
-            Zone de drift · {zone.region}. Le meilleur score posé avant dimanche minuit remporte la semaine.
+            Zone de drift · {zone.region}. Le meilleur score posé avant dimanche minuit remporte la semaine, la couronne et le choix de la voiture suivante.
           </p>
+
+          {champion && (
+            <ImposedCar champion={champion.player} car={car?.name ?? null} isChampion={champion.player.id === meId} locked={car?.locked ?? false} />
+          )}
 
           <ol className="mt-8 flex flex-col">
             {ranking.map((e, i) => {
@@ -63,6 +75,7 @@ export function WeeklyChallenge({
                   />
                   <span className={`truncate ${e.best ? "text-ink" : "text-ink-3"} ${i === 0 && e.best ? "text-[20px] font-medium" : "text-[16px]"}`}>
                     {e.player.name}
+                    <Crown player={e.player} className="ml-2" size={i === 0 && e.best ? 16 : 14} />
                     {i === 0 && e.best && <span className="ml-3 text-[13px] font-normal text-sodium">en tête</span>}
                   </span>
                   {e.best ? (
@@ -85,7 +98,7 @@ export function WeeklyChallenge({
           {allTime && (
             <p className="mt-4 text-ink-2">
               Record absolu de la zone :{" "}
-              <Value type={zone.type} value={allTime.best.value} className="text-ink" /> par {allTime.player.name}
+              <Value type={zone.type} value={allTime.best.value} className="text-ink" /> par {allTime.player.name} <Crown player={allTime.player} size={12} />
             </p>
           )}
 
@@ -114,24 +127,22 @@ export function WeeklyChallenge({
         </div>
       </div>
 
-      {(lastWeek || wins.some((w) => w.count > 0)) && (
-      <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-2 border-t border-line px-6 py-4 text-[14px] sm:px-10">
-        {lastWeek && (
-        <p className="text-ink-2">
-          Semaine dernière · {lastWeek.zone.nameFr} :{" "}
-          {lastWinner?.best ? (
-            <>
-              <span className="text-ink">{lastWinner.player.name}</span> l'emporte avec{" "}
-              <Value type={lastWeek!.zone.type} value={lastWinner.best.value} className="text-ink" />
-            </>
-          ) : (
-            "personne n'a roulé"
-          )}
-        </p>
-        )}
-        {wins.some((w) => w.count > 0) && (
+      {last && (
+        <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-2 border-t border-line px-6 py-4 text-[14px] sm:px-10">
+          <p className="text-ink-2">
+            Semaine dernière · {last.challenge.zone.nameFr} :{" "}
+            {lastWinner?.best ? (
+              <>
+                <span className="text-ink">{lastWinner.player.name}</span> l'emporte avec{" "}
+                <Value type={last.challenge.zone.type} value={lastWinner.best.value} className="text-ink" />
+                {last.streak > 1 && <span className="text-sodium"> · {last.streak} semaines de suite</span>}
+              </>
+            ) : (
+              "personne n'a roulé"
+            )}
+          </p>
           <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-ink-2">
-            Défis gagnés
+            {wins.length > 0 && <span>Défis gagnés</span>}
             {wins.map((w) => (
               <span key={w.player.id} className="flex items-center gap-2">
                 <span className="size-2 rounded-full" style={{ background: w.player.color }} />
@@ -139,9 +150,12 @@ export function WeeklyChallenge({
                 <span className="tabular-nums">{w.count}</span>
               </span>
             ))}
+            <Link href="/joueurs#palmares" className="flex items-center gap-1 text-ink-2 underline-offset-4 hover:text-ink hover:underline">
+              Palmarès
+              <ArrowRight size={14} strokeWidth={1.5} />
+            </Link>
           </p>
-        )}
-      </div>
+        </div>
       )}
     </section>
   );

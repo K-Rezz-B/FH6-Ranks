@@ -8,7 +8,9 @@ import { redirect } from "next/navigation";
 import { db, schema } from "@/db";
 import { parseValue } from "@/lib/activities";
 import { createSession, destroySession, requirePlayer } from "@/lib/auth";
+import { carLocked, computeChallenge } from "@/lib/challenge";
 import { isHexColor } from "@/lib/colors";
+import { buildViews, loadAll } from "@/lib/data";
 import { INVITE_DAYS, newInviteToken } from "@/lib/invites";
 import { todayParis } from "@/lib/week";
 import { parseYoutube } from "@/lib/youtube";
@@ -219,4 +221,27 @@ export async function createInvite(): Promise<{ url?: string; error?: string }> 
 export async function markDigestSeen() {
   const me = await requirePlayer();
   await db().update(schema.players).set({ lastSeenAt: new Date() }).where(eq(schema.players.id, me.id));
+}
+
+/* ---------- Voiture imposée ---------- */
+
+/** Le vainqueur de la semaine dernière impose la voiture du défi de cette semaine */
+export async function setWeekCar(_: FormState, fd: FormData): Promise<FormState> {
+  const me = await requirePlayer();
+  const car = str(fd, "car").replace(/\s+/g, " ");
+  if (car.length < 2 || car.length > 60) return { error: "Indique la voiture, en 60 caractères au plus" };
+
+  const { activities, players, records, weekCars, palmares } = await loadAll();
+  if (palmares.champion?.player.id !== me.id) return { error: "Seul le vainqueur de la semaine dernière impose la voiture" };
+  const c = computeChallenge(buildViews(activities, players, records), records, players);
+  if (!c) return { error: "Pas de défi cette semaine" };
+  const current = weekCars.find((w) => w.weekStart === c.week.start);
+  if (carLocked(current, c, records)) return { error: "Quelqu'un a déjà roulé avec cette voiture : elle ne change plus cette semaine" };
+
+  await db()
+    .insert(schema.weekCars)
+    .values({ weekStart: c.week.start, car, chosenBy: me.id })
+    .onConflictDoUpdate({ target: schema.weekCars.weekStart, set: { car, chosenBy: me.id, chosenAt: new Date() } });
+  revalidatePath("/", "layout");
+  return { ok: "Voiture imposée" };
 }

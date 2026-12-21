@@ -9,12 +9,13 @@ export const dynamic = "force-dynamic";
 export default async function RecapTestPage({
   searchParams,
 }: {
-  searchParams: Promise<{ pilote?: string; depuis?: string }>;
+  searchParams: Promise<{ pilote?: string; depuis?: string; premiere?: string }>;
 }) {
   if (process.env.NODE_ENV === "production") notFound();
-  const { pilote, depuis } = await searchParams;
+  const { pilote, depuis, premiere } = await searchParams;
   const data = await loadAll();
   const meId = Number(pilote ?? data.players[0]?.id);
-  const since = new Date(depuis ?? Date.now() - 2 * 86400000);
-  return <DigestModal digest={computeDigest(data, meId, since)} firstTime={false} />;
+  const firstTime = premiere !== undefined;
+  const since = new Date(depuis ?? Date.now() - (firstTime ? 7 : 2) * 86400000);
+  return <DigestModal digest={computeDigest(data, meId, since)} firstTime={firstTime} />;
 }

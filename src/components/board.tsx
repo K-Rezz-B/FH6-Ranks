@@ -9,6 +9,7 @@ import { ACTIVITY_TYPES, TYPE_ORDER, advantage, formatGap, formatWithUnit } from
 import type { ActivityView } from "@/lib/data";
 import { formatShortDate } from "@/lib/week";
 import { ZoneMap, type Pin } from "./zone-map";
+import { Crown } from "./crown";
 
 type Status = "all" | "lead" | "chase" | "empty";
 
@@ -203,6 +204,7 @@ function ActivityTable({
                     <span className="flex items-center gap-2">
                       <span className="h-3.5 w-[3px] rounded-full" style={{ background: first.player.color }} />
                       {first.player.name}
+                      <Crown player={first.player} />
                     </span>
                   ) : (
                     <span className="text-ink-3">Libre</span>

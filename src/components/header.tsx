@@ -1,11 +1,14 @@
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { currentPlayer } from "@/lib/auth";
+import { loadAll } from "@/lib/data";
 import { avatarUrl } from "@/lib/discord";
+import { Crown } from "./crown";
 import { NavLink } from "./nav-link";
 
 export async function Header() {
   const me = await currentPlayer().catch(() => null);
+  const streak = me ? (await loadAll()).players.find((p) => p.id === me.id)?.championStreak : undefined;
   return (
     <header className="sticky top-0 z-[1000] border-b border-line bg-page/95 backdrop-blur-sm">
       <div className="mx-auto flex h-14 max-w-[1520px] items-center gap-6 px-4 sm:px-8">
@@ -33,6 +36,7 @@ export async function Header() {
                   <span className="size-2.5 rounded-full" style={{ background: me.color }} />
                 )}
                 {me.name}
+                <Crown player={{ championStreak: streak }} />
               </Link>
               <Link
                 href="/ajouter"

@@ -4,38 +4,29 @@ import { ChaseList } from "@/components/chase-list";
 import { RecentFeed } from "@/components/recent-feed";
 import { WeeklyChallenge } from "@/components/weekly-challenge";
 import { currentPlayer } from "@/lib/auth";
-import { CHALLENGE_START, computeChallenge } from "@/lib/challenge";
+import { carLocked, computeChallenge } from "@/lib/challenge";
 import { buildFeed, buildViews, loadAll } from "@/lib/data";
 import { zonesToRetake } from "@/lib/priorities";
 
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
-  const [{ activities, players, records }, me] = await Promise.all([loadAll(), currentPlayer()]);
+  const [{ activities, players, records, weekCars, palmares }, me] = await Promise.all([loadAll(), currentPlayer()]);
   const views = buildViews(activities, players, records);
   const challenge = computeChallenge(views, records, players);
-  const prev = computeChallenge(views, records, players, -1);
-  const lastWeek = prev && prev.week.start >= CHALLENGE_START ? prev : null;
+  const weekCar = challenge ? weekCars.find((w) => w.weekStart === challenge.week.start) : undefined;
   const feed = buildFeed(activities, players, records).slice(0, 6);
   const chase = me ? zonesToRetake(views, me.id) : [];
-
-  // Palmarès : vainqueur de chaque semaine terminée depuis le lancement du défi
-  const wins = new Map(players.map((p) => [p.id, 0]));
-  for (let off = -1; off > -104; off--) {
-    const c = computeChallenge(views, records, players, off);
-    if (!c || c.week.start < CHALLENGE_START) break;
-    const w = c.ranking[0];
-    if (w?.best) wins.set(w.player.id, (wins.get(w.player.id) ?? 0) + 1);
-  }
 
   return (
     <div className="enter flex flex-col gap-12 pt-8">
       {challenge ? (
         <WeeklyChallenge
           challenge={challenge}
-          lastWeek={lastWeek}
-          wins={players.map((p) => ({ player: p, count: wins.get(p.id) ?? 0 }))}
-          loggedIn={Boolean(me)}
+          palmares={palmares}
+          players={players}
+          car={weekCar ? { name: weekCar.car, locked: carLocked(weekCar, challenge, records) } : null}
+          meId={me?.id ?? null}
         />
       ) : (
         <p className="text-ink-2">Aucune zone de drift en base</p>
