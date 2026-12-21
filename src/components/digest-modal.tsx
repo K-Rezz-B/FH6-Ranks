@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { Car, Crown as CrownIcon, Play, X } from "lucide-react";
+import { Crown as CrownIcon, Play, X } from "lucide-react";
 import { markDigestSeen } from "@/app/actions";
 import { formatGap } from "@/lib/activities";
 import type { Digest, TakenRecord } from "@/lib/digest";
@@ -93,10 +93,10 @@ export function DigestModal({ digest, firstTime }: { digest: Digest; firstTime: 
                 {challenge.zone.name}
               </Link>
               <p className="mt-0.5 text-[13px] text-ink-2">{challengeLine(challenge)}</p>
-              {challenge.car && (
+              {challenge.perk && (
                 <p className="mt-1.5 flex items-center gap-1.5 text-[13px] text-ink-2">
-                  <Car size={14} strokeWidth={1.5} className="text-sodium" />
-                  Voiture imposée : <span className="text-ink">{challenge.car}</span>
+                  <CrownIcon size={14} strokeWidth={1.5} className="shrink-0 text-sodium" />
+                  {challenge.perk}
                 </p>
               )}
             </section>
@@ -281,17 +281,17 @@ function Verdict({ v, onGo }: { v: NonNullable<Digest["lastWeek"]>; onGo: () => 
       <p className="mt-1 text-[13px] text-ink-2">
         <Value type={v.zone.type} value={v.value} className="text-ink" />
         {v.isMe
-          ? <>{v.runnerUp ? `, ${formatGap(v.zone.type, v.runnerUp.gap)} devant ${v.runnerUp.name}` : ""}.{v.streak > 1 ? ` ${v.streak} semaines de suite.` : ""} La couronne est à toi jusqu'à dimanche, et c'est toi qui imposes la voiture du défi.</>
-          : <>{v.streak > 1 ? `, ${v.streak}e semaine de suite` : ""}. {v.myRank && v.myGap !== null ? `Tu finis ${v.myRank}e à ${formatGap(v.zone.type, v.myGap)}.` : "Tu n'as pas roulé."} Couronne et voiture imposée pour {v.winner.name} cette semaine.</>}
+          ? <>{v.runnerUp ? `, ${formatGap(v.zone.type, v.runnerUp.gap)} devant ${v.runnerUp.name}` : ""}.{v.streak > 1 ? ` ${v.streak} semaines de suite.` : ""} La couronne est à toi jusqu'à dimanche, avec un privilège au choix : voiture imposée, réglages imposés ou zone du défi.</>
+          : <>{v.streak > 1 ? `, ${v.streak}e semaine de suite` : ""}. {v.myRank && v.myGap !== null ? `Tu finis ${v.myRank}e à ${formatGap(v.zone.type, v.myGap)}.` : "Tu n'as pas roulé."} Couronne et privilège pour {v.winner.name} cette semaine.</>}
       </p>
-      {v.chooseCar && (
+      {v.choosePerk && (
         <Link
-          href="/#voiture-imposee"
+          href="/#privilege"
           onClick={onGo}
           className="press mt-3 inline-flex h-9 items-center gap-2 rounded-lg bg-ink px-4 text-[13px] font-medium text-ground hover:bg-white"
         >
-          <Car size={16} strokeWidth={1.5} />
-          Imposer la voiture
+          <CrownIcon size={16} strokeWidth={1.5} />
+          Choisir mon privilège
         </Link>
       )}
     </section>

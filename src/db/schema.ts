@@ -82,10 +82,17 @@ export const records = pgTable(
   ],
 );
 
-// Voiture imposée pour le défi d'une semaine, choisie par le vainqueur de la semaine précédente
-export const weekCars = pgTable("week_cars", {
+export const perkKind = pgEnum("perk_kind", ["car", "tune", "zone"]);
+
+// Privilège choisi par le vainqueur de la semaine précédente pour le défi d'une semaine (un seul) :
+// voiture imposée, réglages imposés (code de partage du jeu) ou zone choisie parmi trois
+export const weekPerks = pgTable("week_cars", {
   weekStart: date("week_start").primaryKey(),
-  car: text("car").notNull(),
+  kind: perkKind("kind").notNull().default("car"),
+  // Voiture imposée, ou voiture des réglages imposés
+  car: text("car"),
+  tuneCode: text("tune_code"),
+  activityId: integer("activity_id").references(() => activities.id, { onDelete: "set null" }),
   chosenBy: integer("chosen_by").references(() => players.id, { onDelete: "set null" }),
   chosenAt: timestamp("chosen_at", { withTimezone: true }).notNull().defaultNow(),
 });
@@ -93,5 +100,6 @@ export const weekCars = pgTable("week_cars", {
 export type Player = typeof players.$inferSelect;
 export type Activity = typeof activities.$inferSelect;
 export type RecordRow = typeof records.$inferSelect;
-export type WeekCar = typeof weekCars.$inferSelect;
+export type WeekPerk = typeof weekPerks.$inferSelect;
+export type PerkKind = (typeof perkKind.enumValues)[number];
 export type ActivityType = (typeof activityType.enumValues)[number];

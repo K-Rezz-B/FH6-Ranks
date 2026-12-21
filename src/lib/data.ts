@@ -36,7 +36,7 @@ export type FeedItem = {
 
 /** Toutes les données du site, chargées une fois par requête ; le champion en titre est marqué */
 export const loadAll = cache(async () => {
-  const [activities, players, records, weekCars] = await Promise.all([
+  const [activities, players, records, perks] = await Promise.all([
     db().select().from(schema.activities).orderBy(asc(schema.activities.id)),
     db()
       .select({ id: schema.players.id, name: schema.players.name, color: schema.players.color, createdAt: schema.players.createdAt })
@@ -46,12 +46,12 @@ export const loadAll = cache(async () => {
       .select()
       .from(schema.records)
       .orderBy(asc(schema.records.achievedOn), asc(schema.records.createdAt)),
-    db().select().from(schema.weekCars),
+    db().select().from(schema.weekPerks),
   ]);
-  const palmares = computePalmares(buildViews(activities, players, records), records, players);
+  const palmares = computePalmares(buildViews(activities, players, records), records, players, perks);
   const champion = palmares.champion && players.find((p) => p.id === palmares.champion!.player.id);
   if (champion) (champion as PublicPlayer).championStreak = palmares.champion!.streak;
-  return { activities, players: players as (typeof players[number] & PublicPlayer)[], records, weekCars, palmares };
+  return { activities, players: players as (typeof players[number] & PublicPlayer)[], records, perks, palmares };
 });
 
 export function computeStandings(

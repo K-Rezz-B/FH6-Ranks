@@ -4,17 +4,19 @@ import { ChaseList } from "@/components/chase-list";
 import { RecentFeed } from "@/components/recent-feed";
 import { WeeklyChallenge } from "@/components/weekly-challenge";
 import { currentPlayer } from "@/lib/auth";
-import { carLocked, computeChallenge } from "@/lib/challenge";
+import { computeChallenge, perkLocked, zoneCandidates } from "@/lib/challenge";
 import { buildFeed, buildViews, loadAll } from "@/lib/data";
 import { zonesToRetake } from "@/lib/priorities";
 
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
-  const [{ activities, players, records, weekCars, palmares }, me] = await Promise.all([loadAll(), currentPlayer()]);
+  const [{ activities, players, records, perks, palmares }, me] = await Promise.all([loadAll(), currentPlayer()]);
   const views = buildViews(activities, players, records);
-  const challenge = computeChallenge(views, records, players);
-  const weekCar = challenge ? weekCars.find((w) => w.weekStart === challenge.week.start) : undefined;
+  const challenge = computeChallenge(views, records, players, 0, perks);
+  const perk = challenge?.perk ?? null;
+  const isChampion = Boolean(me && palmares.champion?.player.id === me.id);
+  const zones = challenge && isChampion ? zoneCandidates(views, challenge, palmares.weeks[0]?.challenge.zone.id ?? null) : [];
   const feed = buildFeed(activities, players, records).slice(0, 6);
   const chase = me ? zonesToRetake(views, me.id) : [];
 
@@ -25,7 +27,9 @@ export default async function Home() {
           challenge={challenge}
           palmares={palmares}
           players={players}
-          car={weekCar ? { name: weekCar.car, locked: carLocked(weekCar, challenge, records) } : null}
+          perk={perk ? { kind: perk.kind, car: perk.car, tuneCode: perk.tuneCode, zoneName: perk.kind === "zone" ? challenge.zone.nameFr : null } : null}
+          locked={perkLocked(challenge, records)}
+          zones={zones.map((z) => ({ id: z.id, name: z.nameFr, region: z.region, drawn: z.id === challenge.drawn.id }))}
           meId={me?.id ?? null}
         />
       ) : (

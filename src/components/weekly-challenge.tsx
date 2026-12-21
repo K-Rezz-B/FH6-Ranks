@@ -7,20 +7,24 @@ import { formatShortDate, parisEndOfDay } from "@/lib/week";
 import { ChallengeMap } from "./challenge-map";
 import { Countdown } from "./countdown";
 import { Crown } from "./crown";
-import { ImposedCar } from "./imposed-car";
+import { ChampionPerk, type PerkView, type ZoneChoice } from "./champion-perk";
 import { Value } from "./value";
 
 export function WeeklyChallenge({
   challenge,
   palmares,
   players,
-  car,
+  perk,
+  locked,
+  zones,
   meId,
 }: {
   challenge: Challenge;
   palmares: Palmares;
   players: PublicPlayer[];
-  car: { name: string; locked: boolean } | null;
+  perk: PerkView | null;
+  locked: boolean;
+  zones: ZoneChoice[];
   meId: number | null;
 }) {
   const { zone, week, ranking } = challenge;
@@ -52,11 +56,19 @@ export function WeeklyChallenge({
             {zone.nameFr}
           </h1>
           <p className="mt-3 max-w-[36rem] text-[16px] leading-6 text-ink-2">
-            Zone de drift · {zone.region}. Le meilleur score posé avant dimanche minuit remporte la semaine, la couronne et le choix de la voiture suivante.
+            Zone de drift · {zone.region}. Le meilleur score posé avant dimanche minuit remporte la semaine, la couronne et un privilège pour le défi suivant.
           </p>
 
           {champion && (
-            <ImposedCar champion={champion.player} car={car?.name ?? null} isChampion={champion.player.id === meId} locked={car?.locked ?? false} />
+            <ChampionPerk
+              champion={champion.player}
+              perk={perk}
+              isChampion={champion.player.id === meId}
+              locked={locked}
+              zones={zones}
+              currentZoneId={zone.id}
+              runsThisWeek={ranking.reduce((n, e) => n + e.runs, 0)}
+            />
           )}
 
           <ol className="mt-8 flex flex-col">

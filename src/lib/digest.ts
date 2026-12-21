@@ -1,6 +1,6 @@
-import type { Activity, ActivityType, RecordRow, WeekCar } from "@/db/schema";
+import type { Activity, ActivityType, RecordRow, WeekPerk } from "@/db/schema";
 import { advantage } from "./activities";
-import { computeChallenge, computePalmares } from "./challenge";
+import { computeChallenge, computePalmares, perkSummary } from "./challenge";
 import { buildFeed, buildViews, type PublicPlayer } from "./data";
 import { todayParis } from "./week";
 
@@ -33,7 +33,8 @@ export type Digest = {
     myRank: number | null;
     leader: { name: string; value: number; type: ActivityType } | null;
     myGap: number | null;
-    car: string | null;
+    /** Privilège du champion pour cette semaine, en une ligne */
+    perk: string | null;
   } | null;
   /** Verdict de la semaine écoulée, quand le pilote ne l'a pas encore vu */
   lastWeek: {
@@ -49,15 +50,15 @@ export type Digest = {
     myGap: number | null;
     /** Le deuxième et l'avance du vainqueur sur lui */
     runnerUp: { name: string; gap: number } | null;
-    /** Le vainqueur n'a pas encore imposé la voiture de cette semaine */
-    chooseCar: boolean;
+    /** Le vainqueur n'a pas encore choisi son privilège pour cette semaine */
+    choosePerk: boolean;
   } | null;
 };
 
-type Data = { activities: Activity[]; players: PublicPlayer[]; records: RecordRow[]; weekCars?: WeekCar[] };
+type Data = { activities: Activity[]; players: PublicPlayer[]; records: RecordRow[]; perks?: WeekPerk[] };
 
 /** Ce qui compte pour le pilote `meId` depuis `since` : ses records battus et le défi de la semaine */
-export function computeDigest({ activities, players, records, weekCars = [] }: Data, meId: number, since: Date): Digest {
+export function computeDigest({ activities, players, records, perks = [] }: Data, meId: number, since: Date): Digest {
   const feed = buildFeed(activities, players, records);
   const views = buildViews(activities, players, records);
   const viewById = new Map(views.map((v) => [v.id, v]));
@@ -85,9 +86,8 @@ export function computeDigest({ activities, players, records, weekCars = [] }: D
     });
   }
 
-  const c = computeChallenge(views, records, players);
+  const c = computeChallenge(views, records, players, 0, perks);
   let challenge: Digest["challenge"] = null;
-  const car = c ? (weekCars.find((w) => w.weekStart === c.week.start)?.car ?? null) : null;
   if (c) {
     const idx = c.ranking.findIndex((e) => e.player.id === meId && e.best);
     const lead = c.ranking[0]?.best ? c.ranking[0] : null;
@@ -99,13 +99,13 @@ export function computeDigest({ activities, players, records, weekCars = [] }: D
       myRank: idx >= 0 ? idx + 1 : null,
       leader: lead?.best ? { name: lead.player.name, value: lead.best.value, type: c.zone.type } : null,
       myGap: mine && lead?.best && idx > 0 ? advantage(c.zone.type, mine.value, lead.best.value) : null,
-      car,
+      perk: perkSummary(c.perk),
     };
   }
 
   // Le verdict s'affiche à la première visite après la fin de la semaine
   let lastWeek: Digest["lastWeek"] = null;
-  const last = computePalmares(views, records, players).weeks[0];
+  const last = computePalmares(views, records, players, perks).weeks[0];
   if (c && last?.winner?.best && todayParis(since) < c.week.start) {
     const lc = last.challenge;
     const t = lc.zone.type;
@@ -124,7 +124,7 @@ export function computeDigest({ activities, players, records, weekCars = [] }: D
       myRank: idx >= 0 ? idx + 1 : null,
       myGap: mine && !isMe ? advantage(t, mine.value, last.winner.best.value) : null,
       runnerUp: second && last.gap !== null ? { name: second.player.name, gap: last.gap } : null,
-      chooseCar: isMe && !car,
+      choosePerk: isMe && !c.perk,
     };
   }
 

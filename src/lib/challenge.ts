@@ -1,4 +1,4 @@
-import type { RecordRow, WeekCar } from "@/db/schema";
+import type { RecordRow, WeekPerk } from "@/db/schema";
 import { advantage, beats } from "./activities";
 import type { ActivityView, PublicPlayer } from "./data";
 import { currentWeek, pickOfTheWeek } from "./week";
@@ -11,23 +11,31 @@ export type ChallengeEntry = { player: PublicPlayer; best: RecordRow | null; run
 export type Challenge = {
   week: { start: string; end: string; index: number };
   zone: ActivityView;
+  /** Zone tirée au sort, remplacée si le champion a choisi la zone */
+  drawn: ActivityView;
+  /** Privilège choisi par le champion pour cette semaine */
+  perk: WeekPerk | null;
   /** Meilleur run de chacun posé pendant la semaine ; ceux qui n'ont pas roulé à la fin */
   ranking: ChallengeEntry[];
 };
 
-/** Défi d'une semaine : toujours une zone de drift, tirée sans répétition */
+/** Défi d'une semaine : une zone de drift tirée sans répétition, ou celle choisie par le champion */
 export function computeChallenge(
   views: ActivityView[],
   records: RecordRow[],
   players: PublicPlayer[],
   offset = 0,
+  perks: WeekPerk[] = [],
 ): Challenge | null {
   const week = currentWeek(new Date(), offset);
-  const zone = pickOfTheWeek(
+  const drawn = pickOfTheWeek(
     views.filter((v) => v.type === "drift"),
     week.index,
   );
-  if (!zone) return null;
+  if (!drawn) return null;
+  const perk = perks.find((p) => p.weekStart === week.start) ?? null;
+  const chosen = perk?.kind === "zone" ? views.find((v) => v.id === perk.activityId) : undefined;
+  const zone = chosen ?? drawn;
 
   const entries = new Map<number, ChallengeEntry>(players.map((p) => [p.id, { player: p, best: null, runs: 0 }]));
   for (const r of records) {
@@ -41,7 +49,24 @@ export function computeChallenge(
     if (a.best && b.best) return beats(zone.type, a.best.value, b.best.value) ? -1 : 1;
     return a.best ? -1 : b.best ? 1 : 0;
   });
-  return { week, zone, ranking };
+  return { week, zone, drawn, perk, ranking };
+}
+
+/** Les trois zones proposées au champion : celle du tirage et deux autres, sans celle de la semaine passée */
+export function zoneCandidates(views: ActivityView[], c: Challenge, lastZoneId: number | null): ActivityView[] {
+  const pool = views.filter((v) => v.type === "drift" && v.id !== c.drawn.id && v.id !== lastZoneId);
+  let seed = (c.week.index * 2654435761) >>> 0;
+  const rand = () => {
+    seed = (seed + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return [c.drawn, ...pool.slice(0, 2)];
 }
 
 export type WeekResult = {
@@ -63,10 +88,10 @@ export type Palmares = {
 };
 
 /** Vainqueur de chaque semaine terminée, victoires et séries de chacun */
-export function computePalmares(views: ActivityView[], records: RecordRow[], players: PublicPlayer[]): Palmares {
+export function computePalmares(views: ActivityView[], records: RecordRow[], players: PublicPlayer[], perks: WeekPerk[] = []): Palmares {
   const done: Challenge[] = [];
   for (let off = -1; off > -520; off--) {
-    const c = computeChallenge(views, records, players, off);
+    const c = computeChallenge(views, records, players, off, perks);
     if (!c || c.week.start < CHALLENGE_START) break;
     done.push(c);
   }
@@ -99,10 +124,24 @@ export function computePalmares(views: ActivityView[], records: RecordRow[], pla
   return { weeks, wins, bestStreak, champion };
 }
 
-/** Une fois que quelqu'un a roulé après le choix de la voiture, elle ne change plus de la semaine */
-export function carLocked(car: WeekCar | undefined, c: Challenge, records: RecordRow[]) {
-  if (!car) return false;
+/** Le privilège ne change plus dès que quelqu'un a roulé sur le défi après le choix */
+export function perkLocked(c: Challenge, records: RecordRow[]) {
+  const perk = c.perk;
+  if (!perk) return false;
   return records.some(
-    (r) => r.activityId === c.zone.id && r.achievedOn >= c.week.start && r.achievedOn <= c.week.end && r.createdAt > car.chosenAt,
+    (r) => r.activityId === c.zone.id && r.achievedOn >= c.week.start && r.achievedOn <= c.week.end && r.createdAt > perk.chosenAt,
   );
+}
+
+/** Code de partage du jeu, groupé par trois chiffres */
+export function formatTuneCode(code: string) {
+  return code.replace(/\D/g, "").replace(/(\d{3})(?=\d)/g, "$1 ");
+}
+
+/** Résumé en une ligne du privilège de la semaine */
+export function perkSummary(perk: WeekPerk | null) {
+  if (!perk) return null;
+  if (perk.kind === "car") return `Voiture imposée : ${perk.car}`;
+  if (perk.kind === "tune") return `Réglages imposés : ${perk.car}, code ${formatTuneCode(perk.tuneCode ?? "")}`;
+  return "Zone choisie par le champion";
 }

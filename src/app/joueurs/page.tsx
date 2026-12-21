@@ -5,13 +5,14 @@ import { Value } from "@/components/value";
 import { ACTIVITY_TYPES, TYPE_ORDER, formatGap } from "@/lib/activities";
 import { currentPlayer } from "@/lib/auth";
 import { buildViews, loadAll } from "@/lib/data";
+import { perkSummary } from "@/lib/challenge";
 import { formatDate, formatShortDate } from "@/lib/week";
 
 export const metadata = { title: "Joueurs" };
 export const dynamic = "force-dynamic";
 
 export default async function PlayersPage() {
-  const [{ activities, players, records, weekCars, palmares }, me] = await Promise.all([loadAll(), currentPlayer()]);
+  const [{ activities, players, records, palmares }, me] = await Promise.all([loadAll(), currentPlayer()]);
   const views = buildViews(activities, players, records);
 
   const rows = players.map((p) => {
@@ -74,7 +75,7 @@ export default async function PlayersPage() {
 
       <section id="palmares" className="mt-12 scroll-mt-24">
         <h2 className="text-[18px] font-medium">Palmarès du défi</h2>
-        <p className="mt-1 text-ink-2">Le vainqueur de chaque semaine porte la couronne la semaine suivante et impose la voiture du défi.</p>
+        <p className="mt-1 text-ink-2">Le vainqueur de chaque semaine porte la couronne la semaine suivante et choisit un privilège : voiture imposée, réglages imposés ou zone du défi.</p>
         {palmares.weeks.length === 0 ? (
           <p className="mt-6 text-ink-3">La première semaine n'est pas encore terminée.</p>
         ) : (
@@ -82,7 +83,6 @@ export default async function PlayersPage() {
             {palmares.weeks.map((w) => {
               const { challenge: c, winner } = w;
               const second = c.ranking[1]?.best ? c.ranking[1] : null;
-              const car = weekCars.find((x) => x.weekStart === c.week.start);
               return (
                 <li
                   key={c.week.start}
@@ -95,7 +95,7 @@ export default async function PlayersPage() {
                     <Link href={`/zones/${c.zone.slug}`} className="block truncate hover:underline hover:underline-offset-4">
                       {c.zone.nameFr}
                     </Link>
-                    <span className="block truncate text-[13px] text-ink-3">{car ? `Voiture imposée : ${car.car}` : "Voiture libre"}</span>
+                    <span className="block truncate text-[13px] text-ink-3">{perkSummary(c.perk) ?? "Sans privilège"}</span>
                   </span>
                   {winner?.best ? (
                     <>

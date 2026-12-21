@@ -8,7 +8,7 @@ import { redirect } from "next/navigation";
 import { db, schema } from "@/db";
 import { parseValue } from "@/lib/activities";
 import { createSession, destroySession, requirePlayer } from "@/lib/auth";
-import { carLocked, computeChallenge } from "@/lib/challenge";
+import { computeChallenge, perkLocked, zoneCandidates } from "@/lib/challenge";
 import { isHexColor } from "@/lib/colors";
 import { buildViews, loadAll } from "@/lib/data";
 import { INVITE_DAYS, newInviteToken } from "@/lib/invites";
@@ -223,25 +223,45 @@ export async function markDigestSeen() {
   await db().update(schema.players).set({ lastSeenAt: new Date() }).where(eq(schema.players.id, me.id));
 }
 
-/* ---------- Voiture imposée ---------- */
+/* ---------- Privilège du champion ---------- */
 
-/** Le vainqueur de la semaine dernière impose la voiture du défi de cette semaine */
-export async function setWeekCar(_: FormState, fd: FormData): Promise<FormState> {
+/**
+ * Le vainqueur de la semaine dernière choisit un seul privilège pour le défi de cette semaine :
+ * voiture imposée, réglages imposés ou zone parmi trois
+ */
+export async function setWeekPerk(_: FormState, fd: FormData): Promise<FormState> {
   const me = await requirePlayer();
-  const car = str(fd, "car").replace(/\s+/g, " ");
-  if (car.length < 2 || car.length > 60) return { error: "Indique la voiture, en 60 caractères au plus" };
-
-  const { activities, players, records, weekCars, palmares } = await loadAll();
-  if (palmares.champion?.player.id !== me.id) return { error: "Seul le vainqueur de la semaine dernière impose la voiture" };
-  const c = computeChallenge(buildViews(activities, players, records), records, players);
+  const kind = str(fd, "kind");
+  const { activities, players, records, perks, palmares } = await loadAll();
+  if (palmares.champion?.player.id !== me.id) return { error: "Seul le vainqueur de la semaine dernière choisit le privilège" };
+  const views = buildViews(activities, players, records);
+  const c = computeChallenge(views, records, players, 0, perks);
   if (!c) return { error: "Pas de défi cette semaine" };
-  const current = weekCars.find((w) => w.weekStart === c.week.start);
-  if (carLocked(current, c, records)) return { error: "Quelqu'un a déjà roulé avec cette voiture : elle ne change plus cette semaine" };
+  if (perkLocked(c, records)) return { error: "Quelqu'un a déjà roulé depuis ton choix : il ne change plus cette semaine" };
+
+  const values = { weekStart: c.week.start, chosenBy: me.id, chosenAt: new Date(), car: null as string | null, tuneCode: null as string | null, activityId: null as number | null };
+  const car = str(fd, "car").replace(/\s+/g, " ");
+  if (kind === "car" || kind === "tune") {
+    if (car.length < 2 || car.length > 60) return { error: "Indique la voiture, en 60 caractères au plus" };
+    values.car = car;
+  }
+  if (kind === "tune") {
+    const code = str(fd, "tuneCode").replace(/\D/g, "");
+    if (code.length < 6 || code.length > 12) return { error: "Le code de partage des réglages fait 9 chiffres" };
+    values.tuneCode = code;
+  }
+  if (kind === "zone") {
+    const id = Number(fd.get("activityId"));
+    const last = palmares.weeks[0]?.challenge.zone.id ?? null;
+    if (!zoneCandidates(views, c, last).some((z) => z.id === id)) return { error: "Choisis une des trois zones proposées" };
+    values.activityId = id;
+  }
+  if (kind !== "car" && kind !== "tune" && kind !== "zone") return { error: "Choisis un privilège" };
 
   await db()
-    .insert(schema.weekCars)
-    .values({ weekStart: c.week.start, car, chosenBy: me.id })
-    .onConflictDoUpdate({ target: schema.weekCars.weekStart, set: { car, chosenBy: me.id, chosenAt: new Date() } });
+    .insert(schema.weekPerks)
+    .values({ ...values, kind })
+    .onConflictDoUpdate({ target: schema.weekPerks.weekStart, set: { ...values, kind } });
   revalidatePath("/", "layout");
-  return { ok: "Voiture imposée" };
+  return { ok: "Privilège enregistré" };
 }
